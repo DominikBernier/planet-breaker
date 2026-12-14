@@ -5,7 +5,7 @@ Anime-styled 3D browser game: a superhero on a small spherical planet (radius R=
 ## Running and testing
 - `npm install` once, then `npm run dev` → http://localhost:5173 (Vite).
 - `npm run lint` — ESLint. Errors mean real breakage (an undefined name is usually a missing import); warnings (unused vars etc.) are informational.
-- `npm test` — Playwright smoke tests in headless Chromium with software WebGL (no GPU needed), ~1.5 min. Reuses `npm run dev` if it is running.
+- `npm test` — Playwright smoke tests in headless Chromium (pointer lock and fullscreen are blocked by `tests/no-capture.js`; see CLAUDE.md for the testing rules) with software WebGL (no GPU needed), ~1.5 min. Reuses `npm run dev` if it is running.
   - `tests/smoke.spec.js` (desktop): intro, every enemy kind, melee, grab/throw, dash, ball/beam/laser, carving and craters, dying → "Try again" → new planet, then the real render loop. Fails on any page or console error.
   - `tests/touch.spec.js` (phone, landscape): touch layout switches on, the jump and punch buttons work.
   - Run both after every change that moves code around.

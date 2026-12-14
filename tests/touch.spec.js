@@ -1,6 +1,6 @@
 // Touch smoke test: a phone in landscape. Checks the touch layout switches on and the
 // on-screen buttons drive the game (tapping, not the __pb hooks), with no page or console errors.
-import { test, expect } from '@playwright/test';
+import { test, expect } from './no-capture.js'; // blocks pointer lock and fullscreen
 
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 

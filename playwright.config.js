@@ -5,6 +5,7 @@ export default defineConfig({
   timeout: 120_000,
   reporter: [['list']],
   use: {
+    headless: true, // never open a visible browser window (see CLAUDE.md)
     baseURL: 'http://localhost:5173',
     viewport: { width: 1280, height: 720 },
     // software WebGL, so it runs headless on any machine

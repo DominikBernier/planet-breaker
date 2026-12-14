@@ -1,7 +1,7 @@
 // Smoke test: boots the game, drives the simulation through every major system
 // via the window.__pb test hooks, and fails on any page error or console error.
 // Run after every refactor step:  npm test
-import { test, expect } from '@playwright/test';
+import { test, expect } from './no-capture.js'; // blocks pointer lock and fullscreen
 
 test('game boots and every major system runs without errors', async ({ page }) => {
   const errors = [];
@@ -12,6 +12,7 @@ test('game boots and every major system runs without errors', async ({ page }) =
   await expect(page.locator('#ovB')).toBeVisible();
   await page.waitForFunction(() => window.__pb && window.THREE);
   await page.locator('#ovB').click();
+  expect(await page.evaluate(() => document.pointerLockElement), 'Play must not capture the mouse in tests').toBeNull();
 
   // Step the sim by hand (fixed 1/60 s) so the run doesn't depend on machine speed.
   // `fn` is code run once before stepping, with the hooks object as `pb`.
