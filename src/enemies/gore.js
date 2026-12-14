@@ -1,7 +1,7 @@
 import {sfx} from '../audio/sound.js';
 import {G} from '../core/constants.js';
 import {gs} from '../core/state.js';
-import {V3,ZAX,_v,pick,rnd,rndDir} from '../core/util.js';
+import {V3,ZAX,_v,pick,rnd,rndDir,seededRnd} from '../core/util.js';
 import {dust} from '../fx/debris.js';
 import {THREE} from '../lib/three.js';
 import {solidAt} from '../world/buildings.js';
@@ -9,7 +9,7 @@ import {GR} from '../world/terrain.js';
 import {drop,waterR} from '../world/water.js';
 // ---------- gore: enemies come apart at the joints (head, arms, legs), bleed, and leave splatter on the ground
 const GIBS=[],BLEED=[],SPLATS=[],BLOODC=[0x8a0f1c,0xb3122a,0x6a0a14,0xc41e32];
-const SPLG=[0,1,2,3].map(()=>{const sh=new THREE.Shape(),n=11;for(let i=0;i<=n;i++){const a=i/n*Math.PI*2,r=i===n?null:rnd(.55,1.15);if(i===0){sh.moveTo(r,0);sh.f=r}else sh.lineTo(Math.cos(a)*(r||sh.f),Math.sin(a)*(r||sh.f))}return new THREE.ShapeGeometry(sh)});
+const SR=seededRnd(11),SPLG=[0,1,2,3].map(()=>{const sh=new THREE.Shape(),n=11;for(let i=0;i<=n;i++){const a=i/n*Math.PI*2,r=i===n?null:SR(.55,1.15);if(i===0){sh.moveTo(r,0);sh.f=r}else sh.lineTo(Math.cos(a)*(r||sh.f),Math.sin(a)*(r||sh.f))}return new THREE.ShapeGeometry(sh)});
 const SPLM=[0x6e0a16,0x8a0f1c,0x5a0812].map(c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.92,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
 function splat(p,sz){if(waterR(p))return;const g=p.clone().setLength(GR(p));const up=g.clone().normalize();
  const m=new THREE.Mesh(pick(SPLG),pick(SPLM));m.position.copy(g).addScaledVector(up,.05);m.quaternion.setFromUnitVectors(ZAX,up);m.rotateZ(rnd(0,6.3));m.scale.setScalar(sz*rnd(.8,1.2));m.renderOrder=1;gs.world.add(m);

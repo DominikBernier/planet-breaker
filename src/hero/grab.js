@@ -1,6 +1,5 @@
 import {sfx} from '../audio/sound.js';
 import {CELLG,CRK,G,R,S,cmat} from '../core/constants.js';
-import {scene} from '../core/renderer.js';
 import {P,dirty,gs} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
 import {Q4,V3,_c,_m,_o,_q,_v,basis,clamp,damp,perp,pick,rnd,rndDir} from '../core/util.js';
@@ -31,15 +30,6 @@ gs.HOLD=null;gs.grab=null;gs.thrown=[];function grabProbe(){const up=P.pos.clone
  for(const c of gs.cars)if(!c.dead&&!c.fly&&!c.held&&c.pos.distanceTo(pp)<3.4)return{k:'car',c};
  for(let t=1.2;t<=8;t+=.4){const q=chest.clone().addScaledVector(dir,t);if(solidAt(q))return{k:'bld',p:q};const gq=GR(q);if(q.length()<gq+.15)return{k:'ground',p:q.setLength(gq)}}
  return null}
-// cracks that spread from the grab point while you strain
-const CRACKT=[0,1,2].map(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.strokeStyle='rgba(28,6,40,.95)';x.lineCap='round';x.lineJoin='round';
- const br=(X,Y,a,len,w,d)=>{x.lineWidth=w;x.beginPath();x.moveTo(X,Y);const n=Math.floor(len/7);
-  for(let i=0;i<n;i++){a+=rnd(-.55,.55);X+=Math.cos(a)*7;Y+=Math.sin(a)*7;x.lineTo(X,Y);
-   if(d<3&&Math.random()<.13){x.stroke();br(X,Y,a+rnd(-1.3,1.3),len*.45,w*.6,d+1);x.lineWidth=w;x.beginPath();x.moveTo(X,Y)}}x.stroke()};
- for(let i=0;i<10;i++)br(128,128,i/10*6.28+rnd(-.3,.3),rnd(70,122),rnd(3,6),0);
- x.fillStyle='rgba(28,6,40,.9)';x.beginPath();x.arc(128,128,12,0,6.3);x.fill();return new THREE.CanvasTexture(c)});
-const crack=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:CRACKT[0],transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}));
-crack.visible=false;crack.renderOrder=3;scene.add(crack);
 const GT={bld:1.1,ground:1.1,tank:.9,car:.45};
 const grabRad=()=>1.6+P.gcharge*3.2;
 const hash=n=>{const s=Math.sin(n*127.1)*43758.5453;return s-Math.floor(s)};
@@ -197,4 +187,4 @@ function throwImpact(t,p){if(waterDepth(p)>.4&&!(t.heat>.3))splash(p.clone(),cla
  if(chunkK&&p.length()<GR(p)+1.2){crater(p.clone().setLength(GR(p)),r*.95,r*.5);if(big){fxRing(p.clone().addScaledVector(up,.3),up,r*4,0xffffff,.55,.6);dust(p,r*1.6,6)}}if(t.kind!=='rival')damageArea(p,r*1.25,t.dmg);knockProps(p,r*2,10+r*3,dir);
  sparks(p,20+r*10,12+r*2.5);starFlash(p,r*2.6,0xffc48a,.22);dust(p,r*1.1,2+Math.floor(r/2));fxRing(p,up,r*2.2,0xffd9b8,.45,.5);fxSphere(p,r*1.2,0xffb36b,.25,.45);
  const d=p.distanceTo(P.pos);impactFrame(p,big&&d<120?1:0);gs.hitstop=Math.max(gs.hitstop,big?.1:.04);gs.shake=Math.max(gs.shake,clamp(1-d/90,0,1)*(.25+r*.07)*(t.kind==='enemy'?.3:1));sfx(big?'heavy':'boom',p)}
-export {bigHeld,cancelGrab,crack,dropHeld,enemySlam,grabProbe,grabRad,heldBlast,releaseGrab,ripGround,rivalSlam,startGrab,throwHeld,updGrab,updHold,updThrown};
+export {bigHeld,cancelGrab,dropHeld,enemySlam,grabProbe,grabRad,heldBlast,releaseGrab,ripGround,rivalSlam,startGrab,throwHeld,updGrab,updHold,updThrown};
