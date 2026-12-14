@@ -198,4 +198,6 @@ function updAuras(dt){auraT+=dt;const up=P.pos.clone().normalize(),c=P.charge;
 function placeHero(dt){const up=P.pos.clone().normalize();hero.root.position.copy(P.pos);orient(hero.root,up,P.fwd);if(P.rag)ragPose(up,dt)}
 function ragPose(up,dt){if(P.ragSkid){orient(hero.root,up,P.ragDir.clone().addScaledVector(up,-P.ragDir.dot(up)).normalize());P.ragA=damp(P.ragA,-1.45,10,dt);hero.root.rotateX(P.ragA+Math.sin(gs.T*25)*.04);hero.root.position.addScaledVector(up,.32);return}
  hero.root.quaternion.multiply(_qr.setFromAxisAngle(P.ragAx,P.ragA));const c=_rgY.set(0,1,0).applyQuaternion(hero.root.quaternion);hero.root.position.addScaledVector(up,1).addScaledVector(c,-1)}
-export {FISTG,HIP,animHero,camDir,co,cp,curRad,hero,inRange,placeHero,punchDmg,punchPoint,punchRad,ret,retDisc,runSpeed,sparkV,spawnGhost,updAuras,updCape,updGhosts};
+// the glow on the fist while the cooldown is ready
+function fistGlow(on){FISTG.visible=on;if(on)FISTG.material.opacity=.38+.18*Math.sin(gs.T*5)}
+export {HIP,animHero,camDir,co,cp,curRad,fistGlow,hero,inRange,placeHero,punchDmg,punchPoint,punchRad,ret,retDisc,runSpeed,sparkV,spawnGhost,updAuras,updCape,updGhosts};

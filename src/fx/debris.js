@@ -29,6 +29,8 @@ const PUFFG=new THREE.IcosahedronGeometry(1,3),SMOKE=[0x8f8a96,0x7d7884,0x9c97a2
 const DUST=[...Array(90)].map(()=>{const mt=TOON({color:0x8f8a96,transparent:true,opacity:.5,depthWrite:false}),m=new THREE.Mesh(PUFFG,mt);
  const bumps=[0,1,2,3,4].map(i=>{const b=new THREE.Mesh(PUFFG,mt);m.add(b);return b});m.visible=false;scene.add(m);return{m,bumps,t:9,dur:1,v:new V3(),s0:1,s1:3,o:.5,w:new V3(),ph:0,an:new V3(1,1,1)}});
 gs.duI=0;
+// a big smoke puff from the shared pool (nova shockwaves)
+function shockPuff(p,v,dur,s1,col){const d=DUST[gs.duI];gs.duI=(gs.duI+1)%DUST.length;d.m.position.copy(p);d.v.copy(v);d.t=0;d.dur=dur;d.s0=2.5;d.s1=s1;d.o=1;d.m.material.color.set(col);d.m.visible=true;seedPuff(d)}
 function seedPuff(d){d.ph=rnd(0,6.3);d.w.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(rnd(.4,1.4));d.m.rotation.set(rnd(0,6),rnd(0,6),rnd(0,6));
  const tr=rndDir();d.an.set(rnd(1.1,1.6),rnd(.55,.8),rnd(.8,1.1));d.bumps.forEach((b,i)=>{const o=tr.clone().multiplyScalar((i+1)*rnd(.45,.6)).add(rndDir().multiplyScalar(rnd(.15,.45)));b.position.copy(o);b.userData.o=o.clone();b.userData.s=Math.max(.25,.8-i*.11)*rnd(.85,1.15);b.userData.ph=rnd(0,6.3)})}
 function dust(p,size,n,col){for(let i=0;i<n;i++){const d=DUST[gs.duI];gs.duI=(gs.duI+1)%DUST.length;const up=p.clone().normalize();d.m.position.copy(p).add(rndDir().multiplyScalar(size*.45));
@@ -40,4 +42,4 @@ function updDust(dt){for(const d of DUST){if(!d.m.visible)continue;d.t+=dt;const
  const grow=1-Math.pow(1-Math.min(1,k/.22),3),pinch=k>.55?1-Math.pow((k-.55)/.45,1.6):1;const sc=Math.max(.001,(d.s0+(d.s1-d.s0)*grow)*pinch);d.m.scale.set(sc*d.an.x*(1+.08*Math.sin(gs.T*2.3+d.ph)),sc*d.an.y*(1+.08*Math.cos(gs.T*1.9+d.ph)),sc*d.an.z);
  for(const b of d.bumps){const u=b.userData;b.position.copy(u.o).multiplyScalar(1+k*.9);b.scale.setScalar(Math.max(.05,u.s*(1+.25*Math.sin(gs.T*2.6+u.ph))*(k>.5?1-(k-.5)/.5*.7:1)))}
  d.m.material.opacity=d.o*.55*(k<.08?k/.08:1)*(k>.55?1-(k-.55)/.45:1)}}
-export {CH,DUST,burst,chunk,dust,seedPuff,updChunks,updDust};
+export {CH,DUST,burst,chunk,dust,shockPuff,updChunks,updDust};

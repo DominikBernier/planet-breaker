@@ -1,23 +1,22 @@
 import {sfx} from '../audio/sound.js';
-import {BEAM,G,R,S,SPH,TRACER,fxMat,mat} from '../core/constants.js';
+import {G,R,S} from '../core/constants.js';
 import {P,gs} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
-import {$,V3,YAX,ZAX,_v,clamp,orient,perp,pick,rnd,rndDir} from '../core/util.js';
-import {gib,gore,splat,unflash} from './gore.js';
+import {$,V3,_v,clamp,orient,perp,pick,rnd,rndDir} from '../core/util.js';
+import {gib,gore,unflash} from './gore.js';
 import {missileBlast,updJet} from './jets.js';
 import {bossDie,novaStart,updRival} from './rival.js';
 import {burst,dust} from '../fx/debris.js';
 import {fxBeam,fxRing,fxSphere} from '../fx/effects.js';
 import {_nA,hurt} from '../hero/player.js';
 import {ragdoll} from '../hero/ragdoll.js';
-import {THREE} from '../lib/three.js';
 import {maybeHeal,spawnOrb} from '../powers/items.js';
 import {PBALL} from '../powers/specials.js';
 import {impactFrame,sparks,starFlash} from '../render/look.js';
+import {addModel,hideSight,makeGrenade,makeShell,makeSight,makeTracer,removeModel,showSight,splat} from '../views/fx-models.js';
 import {sparkV} from '../views/hero.js';
 import {createView} from '../views/index.js';
 import {dropView,syncProjView} from '../views/movers.js';
-import {FICO} from '../views/parts.js';
 import {_L,carveAll,collide,idx,solidAt,toLocal} from '../world/buildings.js';
 import {explodeCar} from '../world/cars.js';
 import {carvePieces,pieceAt} from '../world/pieces.js';
@@ -33,7 +32,7 @@ const EN={
  jet:{s:1,r:4.4,h:.8,body:0x4a5568,armor:0x8a94a6,visor:0x9ff7ff,wide:1,gun:0},
  boss:{s:3.4,r:.75,h:2.3,body:0x241c2c,armor:0x564861,visor:0xff3355,wide:1.45,gun:0},
  rival:{s:1.8,r:.6,h:2.3,body:0x2a1238,armor:0x8a1a3a,visor:0xff3355,wide:1,gun:0}};
-function spawnEnemy(type,pos){const d=EN[type],m=createView(type,d);gs.world.add(m.root);
+function spawnEnemy(type,pos){const d=EN[type],m=createView(type,d);addModel(m.root);
  const e={type,d,m,pos:pos.clone(),vel:new V3(),hp:TUNE.enemy[type].hp,max:TUNE.enemy[type].hp,cd:rnd(1.5,3),bn:0,bt:0,flash:0,strafe:Math.random()<.5?1:-1,stT:rnd(1,3),st:4,crush:0,ko:null,dead:false,charge:-rnd(0,1.5),aim:new V3(),laser:null};
  m.root.position.copy(pos);orient(m.root,pos.clone().normalize(),perp(pos.clone().normalize()));gs.enemies.push(e);return e}
 function capDist(e,p){const up=_v.copy(e.pos).normalize(),s=e.d.s,a=e.pos.clone().addScaledVector(up,.35*s),b=e.pos.clone().addScaledVector(up,(e.d.h-.3)*s);
@@ -44,7 +43,7 @@ function damageEnemy(e,dmg,dir,at){if(e.held||e.thrown)return;
  if(e.type==='boss'||e.type==='rival'){bossDie(e);return}
  const up=e.pos.clone().normalize();e.ko={t:0,axis:rndDir(),w:rnd(6,12)};unflash(e);
  e.vel.copy(dir||rndDir()).multiplyScalar(e.type==='tank'?8:18).addScaledVector(up,e.type==='tank'?6:9);
- if(e.laser){gs.world.remove(e.laser);e.laser=null}if(e.b)e.b.sniper=null;
+ if(e.laser){removeModel(e.laser);e.laser=null}if(e.b)e.b.sniper=null;
  if(e.type!=='armor')gore(e,at,dir,dmg>=120?2:1);
  sparks(e.pos.clone().addScaledVector(up,1.2*e.d.s),12,12,[0x9ff7ff,0xffffff,0xff7ab8],dir);
  maybeHeal(e.pos.clone().addScaledVector(up,1.2));
@@ -58,10 +57,10 @@ function damageArea(p,rad,dmg,o){o=o||{};
 // ---------- enemy weapons and behaviour: rifle and sniper fire, tank shells, the per-frame enemy update
 function fire(e,mi,target,kind){e.m.root.updateMatrixWorld(true);const mp=e.m.sockets.muzzles[mi].getWorldPosition(new V3());
  const dir=target.clone().sub(mp).normalize(),up=mp.clone().normalize();
- if(kind==='b'){dir.add(rndDir().multiplyScalar(.045)).normalize();const m=new THREE.Mesh(TRACER,new THREE.MeshBasicMaterial({color:0xffe08a}));
-  m.position.copy(mp);m.quaternion.setFromUnitVectors(ZAX,dir);gs.world.add(m);gs.projs.push({pos:m.position.clone(),m,v:dir.multiplyScalar(34),life:2.5,kind,dmg:TUNE.enemyDmg.rifle});fxSphere(mp,.35,0xffe08a,.06,.8)}
- else{const spd=19,t=target.distanceTo(mp)/spd,m=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:0xff7a3c}));m.scale.setScalar(.38);m.position.copy(mp);gs.world.add(m);
-  gs.projs.push({pos:m.position.clone(),m,v:dir.multiplyScalar(spd).addScaledVector(up,.5*G*.3*t),life:5,kind,dmg:e.type==='boss'?TUNE.enemyDmg.grenadeBoss:TUNE.enemyDmg.grenade});fxSphere(mp,1,0xff7a3c,.12,.7)}}
+ if(kind==='b'){dir.add(rndDir().multiplyScalar(.045)).normalize();const m=makeTracer(mp,dir);
+  gs.projs.push({pos:mp.clone(),m,v:dir.multiplyScalar(34),life:2.5,kind,dmg:TUNE.enemyDmg.rifle});fxSphere(mp,.35,0xffe08a,.06,.8)}
+ else{const spd=19,t=target.distanceTo(mp)/spd,m=makeGrenade(mp);
+  gs.projs.push({pos:mp.clone(),m,v:dir.multiplyScalar(spd).addScaledVector(up,.5*G*.3*t),life:5,kind,dmg:e.type==='boss'?TUNE.enemyDmg.grenadeBoss:TUNE.enemyDmg.grenade});fxSphere(mp,1,0xff7a3c,.12,.7)}}
 function explode(p,rad,dmg){knockProps(p,rad*1.6,15);sparks(p,20,14,[0xffb36b,0xfff1a8,0xff6a3c]);starFlash(p,rad*1.6,0xffa060,.18);burst(p,0xff8a3c,8,.5,8);burst(p,0x55504a,6,.5,6);fxSphere(p,rad,0xff8a3c,.3,.6);dust(p,3,2,0x6a625a);sfx('boom',p,.7);carveAll(p,2.6,.7,null);
  const hd=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1),d=hd.distanceTo(p);if(d<rad)hurt(Math.round(dmg*(1-d/rad*.5)));
  for(const c of gs.cars)if(!c.dead&&!c.fly&&c.pos.distanceTo(p)<rad)explodeCar(c);
@@ -88,8 +87,8 @@ let SNIPED=0;
 function solidAtEx(p,skip){for(const b of gs.buildings){if(b===skip||b.mid.distanceToSquared(p)>b.br*b.br)continue;toLocal(b,p,_L);const i=Math.round(_L.x/S+(b.nx-1)/2),j=Math.floor(_L.y/S),k=Math.round(_L.z/S+(b.nz-1)/2);if(i>=0&&j>=0&&k>=0&&i<b.nx&&j<b.ny&&k<b.nz&&b.occ[idx(b,i,j,k)])return b}return null}
 function sightLine(a,b,skip){const d=b.clone().sub(a),l=d.length();d.divideScalar(l);const q=new V3();for(let t=1.6;t<l-1.2;t+=1.2){q.copy(a).addScaledVector(d,t);if(q.length()<GR(q)+.2||solidAtEx(q,skip))return false}return true}
 let SHW=[];function fireShell(e,mp,chest,up){const d=chest.distanceTo(mp),Tf=clamp(d/34,1.4,3.4),tgt=chest.clone().addScaledVector(P.vel,Tf*.6),g=G*.8,mu=mp.clone().add(tgt).normalize();
- const v=tgt.clone().sub(mp).divideScalar(Tf).addScaledVector(mu,.5*g*Tf),m=new THREE.Group(),sh=new THREE.Mesh(FICO,mat(0x2c2a26)),gl=new THREE.Mesh(SPH,fxMat(0xffa040,.6));sh.scale.set(.3,.3,.6);gl.scale.setScalar(.55);m.add(sh,gl);m.position.copy(mp);gs.world.add(m);
- gs.projs.push({pos:m.position.clone(),m,v,life:Tf+2.5,kind:'shell',g,dmg:TUNE.enemyDmg.artillery});fxSphere(mp,1.6,0xffd08a,.25,.7);sparks(mp,20,14,[0xffd166,0xff8a3c]);dust(mp,2.5,3,0x8a8070);sfx('boom',mp,.7)}
+ const v=tgt.clone().sub(mp).divideScalar(Tf).addScaledVector(mu,.5*g*Tf),m=makeShell(mp);
+ gs.projs.push({pos:mp.clone(),m,v,life:Tf+2.5,kind:'shell',g,dmg:TUNE.enemyDmg.artillery});fxSphere(mp,1.6,0xffd08a,.25,.7);sparks(mp,20,14,[0xffd166,0xff8a3c]);dust(mp,2.5,3,0x8a8070);sfx('boom',mp,.7)}
 function shellBlast(p){const up=p.clone().normalize(),gr=GR(p);carveAll(p,4.5,.7,null,1.6);carvePieces(p,4.8,4);if(p.length()<gr+2)crater(p.clone().setLength(gr),3.6,1.5);knockProps(p,10,24);
  for(const o of gs.enemies)if(!o.ko&&!o.thrown&&!o.held&&o.type!=='rival'&&capDist(o,p)<6)damageEnemy(o,120,o.pos.clone().sub(p).normalize());for(const c of gs.cars)if(!c.dead&&!c.fly&&c.pos.distanceTo(p)<7)explodeCar(c);
  const ch=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.1),d=ch.distanceTo(p);if(d<9){hurt(Math.round(TUNE.enemyDmg.artillery*(1-d/9))+8);const aw=ch.clone().sub(p);const pu=P.pos.clone().normalize();aw.addScaledVector(pu,-aw.dot(pu));if(aw.lengthSq()<.01)aw.copy(P.fwd);aw.normalize();if(d<6&&!P.rag)ragdoll(aw.multiplyScalar(32).addScaledVector(pu,14));else P.vel.addScaledVector(aw,12).addScaledVector(pu,6)}
@@ -104,11 +103,11 @@ function updEnemies(dt){SNIPED=0;SHW=[];gs.JETW=0;gs.MISW=0;
   if(e.type==='jet'){updJet(e,dt);continue}
   if(e.grabbed){m.glow(.15+.15*Math.sin(gs.T*30));continue}
   if(e.ko){e.ko.t+=dt;e.vel.addScaledVector(up,-G*dt);e.pos.addScaledVector(e.vel,dt);m.root.position.copy(e.pos);m.root.rotateOnAxis(e.ko.axis,e.ko.w*dt);
-   if(e.gibbed){e.dead=true;continue}if(e.ko.t>.25&&(e.pos.length()<GR(e.pos)+.3||solidAt(e.pos))||e.ko.t>4){e.dead=true;if(e.type!=='armor'&&e.m.humanoid){gib(m.root,e.vel.clone().multiplyScalar(.3),0);splat(e.pos,rnd(1.2,1.8))}else gs.world.remove(m.root);burst(e.pos.clone().setLength(Math.max(R+.5,e.pos.length())),e.d.armor,e.type==='tank'?14:6,e.type==='tank'?.6:.35,6)}continue}
+   if(e.gibbed){e.dead=true;continue}if(e.ko.t>.25&&(e.pos.length()<GR(e.pos)+.3||solidAt(e.pos))||e.ko.t>4){e.dead=true;if(e.type!=='armor'&&e.m.humanoid){gib(m.root,e.vel.clone().multiplyScalar(.3),0);splat(e.pos,rnd(1.2,1.8))}else removeModel(m.root);burst(e.pos.clone().setLength(Math.max(R+.5,e.pos.length())),e.d.armor,e.type==='tank'?14:6,e.type==='tank'?.6:.35,6)}continue}
   const to=chest.clone().sub(e.pos),dist=to.length(),tan=to.clone().addScaledVector(up,-to.dot(up));if(tan.lengthSq()>1e-6)tan.normalize();else tan.copy(perp(up));
   let sp=0;
   if(e.type==='sniper'){
-   if(!e.b.occ[e.ci]){e.ko={t:0,axis:rndDir(),w:3};e.vel.copy(up).multiplyScalar(2);if(e.laser){gs.world.remove(e.laser);e.laser=null}e.b.sniper=null;continue}
+   if(!e.b.occ[e.ci]){e.ko={t:0,axis:rndDir(),w:3};e.vel.copy(up).multiplyScalar(2);if(e.laser){removeModel(e.laser);e.laser=null}e.b.sniper=null;continue}
   }else{
    const want=new V3(),spd=TUNE.enemy[e.type].spd;
    if(e.type==='soldier'&&e.sq){const q=e.sq;if(q.anchor&&(!q.anchor.b||q.anchor.b.dead))q.anchor=null;let tgt;
@@ -147,19 +146,19 @@ function updEnemies(dt){SNIPED=0;SHW=[];gs.JETW=0;gs.MISW=0;
     if(P.grounded&&P.pos.distanceTo(e.pos)<13){hurt(TUNE.enemyDmg.stomp);P.vel.addScaledVector(tan,14).addScaledVector(pu,10)}}
    $('bossb').style.width=Math.max(0,e.hp/e.max*100)+'%'}
   else if(e.type==='sniper'){
-   if(!e.laser){e.laser=new THREE.Mesh(BEAM,new THREE.MeshBasicMaterial({color:0xff1030,transparent:true,opacity:0,depthWrite:false,toneMapped:false}));gs.world.add(e.laser)}
+   if(!e.laser)e.laser=makeSight();
    e.m.root.updateMatrixWorld(true);const mp=m.sockets.muzzles[0].getWorldPosition(new V3());
-   if(dist>120){e.charge=Math.min(e.charge,0);e.laser.visible=false;continue}
+   if(dist>120){e.charge=Math.min(e.charge,0);hideSight(e.laser);continue}
    e.charge+=dt;
-   if(e.charge<0){e.laser.visible=false;e.aim.copy(chest);continue}
-   if(P.dashT>0||P.intro){e.charge=-rnd(1.4,2.4);e.laser.visible=false;if(P.dashT>0)sparks(mp,6,5,[0xff3355]);continue}
+   if(e.charge<0){hideSight(e.laser);e.aim.copy(chest);continue}
+   if(P.dashT>0||P.intro){e.charge=-rnd(1.4,2.4);hideSight(e.laser);if(P.dashT>0)sparks(mp,6,5,[0xff3355]);continue}
    e.losT=(e.losT||0)-dt;if(e.losT<=0){e.losT=.12;e.los=sightLine(mp,chest,e.b)}
-   if(!e.los){if(e.charge>0)e.charge=-rnd(.3,.8);e.laser.visible=false;e.beep=0;continue}
+   if(!e.los){if(e.charge>0)e.charge=-rnd(.3,.8);hideSight(e.laser);e.beep=0;continue}
    SNIPED=Math.max(SNIPED,Math.min(1,e.charge/2.3));if(e.charge<2.3)e.aim.lerp(chest,1-Math.exp(-9*dt));
    const d=e.aim.clone().sub(mp).normalize(),end=mp.clone().addScaledVector(d,mp.distanceTo(e.aim)+6),l=mp.distanceTo(end);
-   e.laser.visible=true;e.laser.position.copy(mp).add(end).multiplyScalar(.5);e.laser.quaternion.setFromUnitVectors(YAX,d);
-   const lock=e.charge>=1.8,w=lock?.1:.05;e.laser.scale.set(w,l,w);e.laser.material.opacity=lock?(Math.sin(gs.T*40)>0?.95:.45):.25+.4*e.charge/1.8;if(lock&&!e.beep){e.beep=1;sfx('charged',mp,.35)}
+   
+   const lock=e.charge>=1.8,w=lock?.1:.05;showSight(e.laser,mp,end,d,w,l,lock?(Math.sin(gs.T*40)>0?.95:.45):.25+.4*e.charge/1.8);if(lock&&!e.beep){e.beep=1;sfx('charged',mp,.35)}
    if(e.charge>=2.45){e.beep=0;const ap=chest.clone().sub(mp),tt=Math.max(0,ap.dot(d));if(mp.clone().addScaledVector(d,tt).distanceTo(chest)<1.8){hurt(TUNE.enemyDmg.sniper);if(!P.rag&&gs.state==='play'){const pu2=P.pos.clone().normalize(),kd=d.clone().addScaledVector(pu2,-d.dot(pu2)).normalize();ragdoll(kd.multiplyScalar(42).addScaledVector(pu2,14))}}
     fxBeam(mp,end,0xff6a80,.3,.2,.9);sfx('laser',mp);e.charge=-rnd(2.5,4)}}}
- gs.enemies=gs.enemies.filter(e=>{if(!e.dead)return true;if(e.laser)gs.world.remove(e.laser);return false})}
+ gs.enemies=gs.enemies.filter(e=>{if(!e.dead)return true;if(e.laser)removeModel(e.laser);return false})}
 export {SHW,SNIPED,capDist,damageArea,damageEnemy,sightLine,spawnEnemy,updEnemies,updProjs};

@@ -1,6 +1,5 @@
 import {sfx} from '../audio/sound.js';
-import {G,R,SPH,fxMat} from '../core/constants.js';
-import {scene} from '../core/renderer.js';
+import {G,R} from '../core/constants.js';
 import {P,gs,items,keys} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
 import {$,V3,clamp,damp,pick,rnd,rndDir} from '../core/util.js';
@@ -14,12 +13,12 @@ import {fxRing,fxSphere} from '../fx/effects.js';
 import {strike} from './combat.js';
 import {bigHeld,cancelGrab,dropHeld,enemySlam,heldBlast,updGrab} from './grab.js';
 import {ragGround,ragSmash,ragdoll,updRag} from './ragdoll.js';
-import {THREE} from '../lib/three.js';
 import {abCancel} from '../powers/specials.js';
 import {impactFrame,sparks,starFlash} from '../render/look.js';
 import {overlay} from '../ui/hud.js';
 import {joy} from '../ui/touch.js';
-import {FISTG,camDir,hero,runSpeed,sparkV,spawnGhost} from '../views/hero.js';
+import {FIRE,fireAt} from '../views/fx-models.js';
+import {camDir,fistGlow,hero,runSpeed,sparkV,spawnGhost} from '../views/hero.js';
 import {carveAll,collide} from '../world/buildings.js';
 import {explodeCar,launchCar} from '../world/cars.js';
 import {carvePieces} from '../world/pieces.js';
@@ -41,7 +40,7 @@ function updPlayer(dt){
  if(wish.lengthSq()>1)wish.normalize();P.wish.copy(wish);
  P.dashT-=dt;P.dashCd-=dt;P.cd-=dt;P.punchT+=dt;P.comboT=(P.comboT||0)-dt;P.lgT=Math.max(0,(P.lgT||0)-dt);if(P.finT>0){P.finT-=dt;if(P.finT<=0){if(!P.rag&&!gs.grab)strike(0,P.finC===undefined?3:P.finC)}}P.flipT+=dt;P.heavyT+=dt;P.spaceT+=dt;P.throwT+=dt;P.impCd-=dt;
  {const was=P.ccd||0;P.ccd=Math.max(0,was-dt);if(was>0&&P.ccd<=0){hero.sockets.fistR.updateMatrixWorld(true);const fp=hero.sockets.fistR.getWorldPosition(new V3());fxSphere(fp,.9,0xffb36b,.35,.7);sparks(fp,12,5,[0xffd166,0xffb36b,0xfff1a8]);sfx('pickup',null,.35)}
-  FISTG.visible=P.ccd<=0&&gs.state==='play';if(FISTG.visible)FISTG.material.opacity=.38+.18*Math.sin(gs.T*5)}if(gs.lmb&&!gs.HOLD&&P.ccd<=0){P.hold+=dt;P.charge=clamp((P.hold-TUNE.punch.chargeStart)/TUNE.punch.chargeTime,0,1)}else P.charge=0;
+  fistGlow(P.ccd<=0&&gs.state==='play')}if(gs.lmb&&!gs.HOLD&&P.ccd<=0){P.hold+=dt;P.charge=clamp((P.hold-TUNE.punch.chargeStart)/TUNE.punch.chargeTime,0,1)}else P.charge=0;
  updGrab(dt);P.jolt=Math.max(0,(P.jolt||0)-dt);
  if(gs.grab){wish.set(0,0,0);P.wish.set(0,0,0)}
  if(!P.fly&&!gs.grab&&!P.rag&&keys.Space&&!P.grounded&&P.spaceT>TUNE.move.flyDelay)startFly(up);
@@ -66,7 +65,7 @@ function updPlayer(dt){
  {const inW=body>.2;if(inW&&!P.wet){const vi=-vIn;if(vi>7||P.vel.length()>18)splash(P.pos.clone(),clamp(Math.max(vi,P.vel.length()*.5)/18,.4,2.2))}P.wet=inW;
   P.wade=1-.45*clamp(wDp/1.6,0,1)*(inW?1:0);P.swim=inW&&wDp>1.6&&!P.fly;
   const sp=P.vel.length();if(wR&&P.pos.length()<wR+3.5&&sp>(P.fly?16:3)){P.wkT=(P.wkT||0)-dt;if(P.wkT<=0){P.wkT=P.fly?.03:.09;wake(P.pos.clone(),P.vel.clone(),clamp(sp/22,.4,2))}}}
- const gR=Math.max(GR(P.pos),wR&&!P.fly&&!P.rag?wR-1.35:0);if(P.pos.length()<gR){P.pos.setLength(gR);const v=P.vel.dot(up);if(v<0)P.vel.addScaledVector(up,-v);P.grounded=true;if(P.heat>.35&&P.fly){const k=P.heat;P.heat=0;P.wasSpace=false;FIRE.visible=false;meteorStrike(P.pos.clone(),k,false);P.vel.copy(up).multiplyScalar(10);P.dashT=0;P.dashHeld=false;land(up);return}
+ const gR=Math.max(GR(P.pos),wR&&!P.fly&&!P.rag?wR-1.35:0);if(P.pos.length()<gR){P.pos.setLength(gR);const v=P.vel.dot(up);if(v<0)P.vel.addScaledVector(up,-v);P.grounded=true;if(P.heat>.35&&P.fly){const k=P.heat;P.heat=0;P.wasSpace=false;fireAt(FIRE,null,null,0);meteorStrike(P.pos.clone(),k,false);P.vel.copy(up).multiplyScalar(10);P.dashT=0;P.dashHeld=false;land(up);return}
  if(dashing&&gs.HOLD&&gs.HOLD.kind==='enemy'&&P.dashDir.dot(up)<-.15){enemySlam(P.pos.clone());return}if(dashing&&bigHeld()&&P.dashDir.dot(up)<-.15){heldBlast(P.pos.clone(),true);P.vel.copy(up).multiplyScalar(8);if(P.fly)land(up);return}if(P.fly&&!keys.Space&&!dashing&&P.flyT>.3)land(up)}
  if(dashing)dashSmash(up);
  else if(P.rag)ragSmash(up,dt);
@@ -83,9 +82,6 @@ const altMul=()=>1+clamp((P.pos.length()-R-30)/45,0,8);
 const flySpeed=()=>TUNE.move.fly*(1+.15*items.boots)*altMul();
 // opening dive: from the hero's spot in space straight down onto the planet, ending in a superhero landing
 const INTRO_TO=new V3(0,1,0);
-const FIRE=new THREE.Group();{const c=new THREE.Mesh(new THREE.ConeGeometry(1,1,18,1,true),fxMat(0xff7a2e,.55));c.material.side=THREE.DoubleSide;c.rotation.x=-Math.PI/2;c.position.z=1.2;c.scale.set(1.6,3.2,1.6);
- const c2=new THREE.Mesh(new THREE.ConeGeometry(1,1,18,1,true),fxMat(0xffd166,.6));c2.material.side=THREE.DoubleSide;c2.rotation.x=-Math.PI/2;c2.position.z=.8;c2.scale.set(1,2.2,1);const g=new THREE.Mesh(SPH,fxMat(0xff9a3c,.45));g.scale.setScalar(1.7);FIRE.add(c,c2,g);FIRE.visible=false;scene.add(FIRE)}
-function fireAt(o,p,v,k){o.visible=k>.02;if(!o.visible)return;o.position.copy(p);o.lookAt(p.clone().sub(v));o.scale.setScalar(.4+1.1*k);o.children.forEach((m,i)=>{m.material.opacity=(i===2?.4:.55)*k*(.8+.2*Math.sin(gs.T*40+i))})}
 function heatTrail(p,v,k,sz){for(let i=0;i<1+k*3;i++)sparkV(p.clone().add(rndDir().multiplyScalar(sz*rnd(.4,1))),v.clone().multiplyScalar(-rnd(.1,.3)).add(rndDir().multiplyScalar(4)),pick([0xff7a2e,0xffd166,0xff5a1f]),rnd(.3,.6));if(Math.random()<k*.6)dust(p.clone().addScaledVector(v.clone().normalize(),-sz*1.5),sz*.6,1,0x5a4a48)}
 function meteorStrike(p,k,big){const up=p.clone().normalize(),r=(big?12:9)*(.6+.6*k);crater(p,r,r*.45);carveAll(p,r*.8,.8,null,2);carvePieces(p,r*.9,10);knockProps(p,r*2.2,34);
  for(const c of gs.cars)if(!c.dead&&!c.fly&&c.pos.distanceTo(p)<r*1.8)explodeCar(c);
@@ -137,4 +133,4 @@ function hurt(d){if(gs.state!=='play')return;P.hp-=d;sfx('hurt',null,.6);gs.shak
 let dieT=0,dieAt=0;
 function showDeath(){gs.state='dead';if(document.exitPointerLock)document.exitPointerLock();{
   overlay('Run over',`You razed ${gs.destroyed} buildings and picked up ${Object.values(items).reduce((a,b)=>a+b,0)} items.`,'Try again',false)}}
-export {FIRE,_nA,dieAt,fireAt,flySpeed,heatTrail,hurt,land,meteorStrike,showDeath,startDash,updPlayer};
+export {_nA,dieAt,flySpeed,heatTrail,hurt,land,meteorStrike,showDeath,startDash,updPlayer};

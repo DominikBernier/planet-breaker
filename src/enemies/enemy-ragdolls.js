@@ -11,6 +11,7 @@ import {_qr,_rgY} from '../hero/ragdoll.js';
 import {maybeHeal} from '../powers/items.js';
 import {impactFrame,sparks,starFlash} from '../render/look.js';
 import {toast} from '../ui/hud.js';
+import {removeModel} from '../views/fx-models.js';
 import {carveAll} from '../world/buildings.js';
 import {launchCar} from '../world/cars.js';
 import {carvePieces} from '../world/pieces.js';
@@ -20,7 +21,7 @@ import {crater} from '../world/water.js';
 // ---------- enemy ragdolls: launched by a dashing charged punch, they tumble through buildings and plough the ground
 gs.rags=[];
 function ragdollEnemy(e,dir,at,quiet){const up=e.pos.clone().normalize(),rv=e.type==='rival',tk=e.type==='tank';
- if(e.laser){gs.world.remove(e.laser);e.laser=null}if(e.b)e.b.sniper=null;if(rv){if(e.ball){gs.world.remove(e.ball);e.ball=null}if(e.orbB){gs.world.remove(e.orbB);e.orbB=null}if(e.beam)e.beam.fade=0;e.st='rag';e.hp-=140;e.flash=.25}
+ if(e.laser){removeModel(e.laser);e.laser=null}if(e.b)e.b.sniper=null;if(rv){if(e.ball){removeModel(e.ball);e.ball=null}if(e.orbB){removeModel(e.orbB);e.orbB=null}if(e.beam)e.beam.fade=0;e.st='rag';e.hp-=140;e.flash=.25}
  e.thrown=true;e.grabbed=false;if(!rv)unflash(e);const sp=rv?85:tk?62:78;dir=dir.clone().addScaledVector(up,-dir.dot(up)).normalize();
  e.rg={vel:dir.clone().multiplyScalar(sp).addScaledVector(up,rv?18:tk?12:16),ax:new V3(rnd(-1,1),rnd(-.3,.3),rnd(-1,1)).normalize(),ang:0,t:0,free:9,skid:false,d:0,hd:dir.clone()};gs.rags.push(e);if(!rv&&Math.random()<.55)gore(e,at||null,dir,1);
  const c=(at||e.pos).clone();if(!quiet||rv)impactFrame(c,1);gs.hitstop=Math.max(gs.hitstop,rv?.18:quiet?.06:.12);gs.shake=Math.max(gs.shake,rv?1:.6);starFlash(c,rv?14:8,0xffffff,.24);sparks(c,rv?90:40,24,null,dir);fxRing(c,dir,rv?9:5,0xffffff,.4,.6);sfx('heavy',c);
@@ -48,6 +49,6 @@ function updRags(dt){for(const e of gs.rags){const g=e.rg,m=e.m,s=e.d.s,rv=e.typ
   if(rv&&e.hp<=0){g.done=1;bossDie(e);continue}
   if((g.skid&&sp<6)||g.t>6){g.done=1;e.rg=null;e.thrown=false;
    if(rv){e.st='stun';e.t=0;e.vel.set(0,0,0)}
-   else{e.dead=true;if(m.humanoid&&!e.gibbed)gore(e,e.pos.clone(),g.hd,2);gs.world.remove(m.root);maybeHeal(e.pos.clone());burst(e.pos.clone().setLength(Math.max(R+.5,e.pos.length())),e.d.armor,tk?16:7,tk?.6:.35,7);if(tk){burst(e.pos.clone(),0xff8a3c,10,.6,10);sfx('boom',e.pos)}}}}
+   else{e.dead=true;if(m.humanoid&&!e.gibbed)gore(e,e.pos.clone(),g.hd,2);removeModel(m.root);maybeHeal(e.pos.clone());burst(e.pos.clone().setLength(Math.max(R+.5,e.pos.length())),e.d.armor,tk?16:7,tk?.6:.35,7);if(tk){burst(e.pos.clone(),0xff8a3c,10,.6,10);sfx('boom',e.pos)}}}}
  gs.rags=gs.rags.filter(e=>!e.rg||!e.rg.done);gs.rags=gs.rags.filter(e=>e.rg)}
 export {ragShock,ragdollEnemy,updRags};

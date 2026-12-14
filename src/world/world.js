@@ -1,12 +1,12 @@
-import {BOXG,CRK,CYL,R,RW,S,addCracks} from '../core/constants.js';
+import {BOXG,CYL,R,RW,S,addCracks} from '../core/constants.js';
 import {TOON,scene} from '../core/renderer.js';
 import {C,E1,E2,P,dirty,gs} from '../core/state.js';
 import {$,V3,clamp,orient,perp,pick,ri,rnd,rndDir} from '../core/util.js';
-import {BLEED,GIBS,SPLATS} from '../enemies/gore.js';
-import {TRAILS} from '../enemies/jets.js';
+import {BLEED,GIBS} from '../enemies/gore.js';
 import {CH,DUST} from '../fx/debris.js';
 import {THREE} from '../lib/three.js';
 import {updateObj} from '../ui/hud.js';
+import {SPLATS,TRAILS,crackRadius} from '../views/fx-models.js';
 import {cellCount,makeBuilding} from './buildings.js';
 import {DANGER,makeCar} from './cars.js';
 import {addPropW,footRelief,lmBuild,lmSites} from './landmarks.js';
@@ -21,7 +21,7 @@ function useCity(k){C.copy(k.C);E1.copy(k.E1);E2.copy(k.E2);gs.NB=k.nb;gs.BP=k.b
 const angTo=(a,b)=>Math.acos(clamp(a.clone().normalize().dot(b.clone().normalize()),-1,1))*R;
 function buildWorld(){
  if(gs.world)scene.remove(gs.world);gs.world=new THREE.Group();scene.add(gs.world);
- gs.HOLD=null;gs.grab=null;if(typeof gs.PB!=='undefined'){gs.PB=null;P.ab=null}CRK.cR.value=0;gs.thrown=[];TRAILS.length=0;DANGER.length=0;GIBS.length=0;BLEED.length=0;SPLATS.length=0;terrainMeshes.length=0;gs.novas=[];gs.atmo=0;gs.atmoT=0;craters.length=0;P.fly=false;gs.buildings=[];gs.pieces=[];gs.enemies=[];gs.cars=[];gs.orbs=[];gs.projs=[];gs.fx=[];gs.props=[];dirty.clear();gs.destroyed=0;gs.boss=null;gs.bossDone=false;gs.squadT=6;gs.tankT=40;gs.sniperT=15;gs.armorT=45;gs.lmDown=0;gs.jetT=60;gs.clearT=0;
+ gs.HOLD=null;gs.grab=null;if(typeof gs.PB!=='undefined'){gs.PB=null;P.ab=null}crackRadius(0);gs.thrown=[];TRAILS.length=0;DANGER.length=0;GIBS.length=0;BLEED.length=0;SPLATS.length=0;terrainMeshes.length=0;gs.novas=[];gs.atmo=0;gs.atmoT=0;craters.length=0;P.fly=false;gs.buildings=[];gs.pieces=[];gs.enemies=[];gs.cars=[];gs.orbs=[];gs.projs=[];gs.fx=[];gs.props=[];dirty.clear();gs.destroyed=0;gs.boss=null;gs.bossDone=false;gs.squadT=6;gs.tankT=40;gs.sniperT=15;gs.armorT=45;gs.lmDown=0;gs.jetT=60;gs.clearT=0;
  gs.nodes=[];gs.edges=[];gs.bridges=[];rivers=[];forests=[];
  for(const c of CH)c.life=0;for(const d of DUST)d.m.visible=false;
  // --- cities: the big Metro next to where you start, three towns spread over the far side of the planet
