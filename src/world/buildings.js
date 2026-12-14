@@ -1,4 +1,5 @@
-import {spawnBoss,spawnOrb,toast,updateObj} from '../../game.js';
+import {spawnOrb,toast,updateObj} from '../../game.js';
+import {spawnBoss} from '../enemies/gore.js';
 import {sfx} from '../audio/sound.js';
 import {CELLG,COREM,FAC,FLOOR,GOAL,R,S,SHELL,SINK} from '../core/constants.js';
 import {dirty,gs} from '../core/state.js';

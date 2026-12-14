@@ -1,4 +1,6 @@
-import {fxRing,splat,terrCand,terrainMeshes} from '../../game.js';
+import {splat} from '../enemies/gore.js';
+import {terrCand,terrainMeshes} from '../enemies/rival.js';
+import {fxRing} from '../fx/effects.js';
 import {sfx} from '../audio/sound.js';
 import {G,R} from '../core/constants.js';
 import {TOON,scene} from '../core/renderer.js';

@@ -1,4 +1,5 @@
-import {damageArea,fxSphere} from '../../game.js';
+import {damageArea} from '../enemies/gore.js';
+import {fxSphere} from '../fx/effects.js';
 import {sfx} from '../audio/sound.js';
 import {BOXG,CARC,G,WHEEL,cmat} from '../core/constants.js';
 import {P,gs} from '../core/state.js';

@@ -1,4 +1,4 @@
-import {capDist,damageEnemy} from '../../game.js';
+import {capDist,damageEnemy} from '../enemies/enemies.js';
 import {BOXG,CONE,CYL,G,ICO} from '../core/constants.js';
 import {TOON} from '../core/renderer.js';
 import {P,gs} from '../core/state.js';
