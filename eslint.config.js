@@ -5,11 +5,11 @@ export default [
   { ignores: ['node_modules/', 'dist/', 'test-results/', 'playwright-report/'] },
   js.configs.recommended,
   {
-    // the game: a classic script for now (becomes modules during the split)
+    // the game: an ES module (split into src/ modules next)
     files: ['game.js'],
     languageOptions: {
       ecmaVersion: 2022,
-      sourceType: 'script',
+      sourceType: 'module',
       globals: { ...globals.browser, THREE: 'readonly' },
     },
     rules: {
