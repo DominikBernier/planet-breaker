@@ -95,6 +95,25 @@ test('game boots and every major system runs without errors', async ({ page }) =
     expect(s.state).toBe('play');
   });
 
+  await test.step('dying and restarting rebuilds the planet', async () => {
+    const before = await page.evaluate(() => { window.__oldBuildings = window.__pb.buildings; return window.__pb.buildings.length; });
+    // hurt() puts the hero into 'dying'; the render loop shows the death overlay 2.6 s later
+    const dying = await page.evaluate(() => { const pb = window.__pb; pb.hurt(pb.P.hp + 1); pb.step(1 / 60); return pb.gs.state; });
+    expect(dying).toBe('dying');
+    await page.evaluate(() => window.__pb.freeze(false));
+    await page.waitForFunction(() => window.__pb.gs.state === 'dead', null, { timeout: 15_000 });
+    await expect(page.locator('#ovB')).toBeVisible({ timeout: 15_000 });
+    await page.locator('#ovB').click(); // "Try again": resetRun() -> buildWorld()
+    await page.evaluate(() => window.__pb.freeze(true));
+    let s;
+    for (let i = 0; i < 40 && (s = await run(60)).intro; i++);
+    expect(s.state).toBe('play');
+    const after = await page.evaluate(() => window.__pb.buildings.filter(b => !b.dead).length);
+    expect(after, 'new planet has buildings (first had ' + before + ')').toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.__pb.buildings !== window.__oldBuildings), 'world was rebuilt').toBe(true);
+    await run(120); // a couple of seconds on the new planet
+  });
+
   await test.step('real render loop runs (visual-only updaters)', async () => {
     await page.evaluate(() => window.__pb.freeze(false));
     await page.waitForTimeout(3000);

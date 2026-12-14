@@ -1,4 +1,4 @@
-import {GR} from '../../game.js';
+import {GR} from '../world/terrain.js';
 import {G,SHARD} from '../core/constants.js';
 import {TOON,scene} from '../core/renderer.js';
 import {gs} from '../core/state.js';
