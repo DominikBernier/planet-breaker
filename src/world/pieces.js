@@ -10,7 +10,7 @@ import {heatTrail} from '../hero/player.js';
 import {THREE} from '../lib/three.js';
 import {sparks} from '../render/look.js';
 import {fireAt} from '../views/fx-models.js';
-import {hidePieceCell,makePieceCells,mountPiece,pieceCellsChanged,pieceMaterials,removePieceModel,syncPieceView} from '../views/pieces.js';
+import {hidePieceCell,makePieceCells,mountPiece,pieceCellsChanged,pieceMaterials,removePieceModel,shellMaterial,syncPieceView} from '../views/pieces.js';
 import {carve,lcell,removeCell,solidAt,toWorld} from './buildings.js';
 import {PLAINM} from './landmarks.js';
 import {knockProps} from './props.js';
@@ -20,7 +20,7 @@ import {waterR} from './water.js';
 function makePiece(b,list,lean){
  const n=list.length,cL=new V3(),pts=list.map(c=>{const p=lcell(b,c,new V3());cL.add(p);return p});cL.divideScalar(n);
  const core=Uint8Array.from(list,c=>b.core[c]?1:0),pid=cellIds(core);
- const cells=makePieceCells(b.shell.material,COREM,core,pid,pts,i=>{const c=list[i];return b.dmg[c]?_c.set(b.col[c]).multiplyScalar(.7):b.col[c]},cL);
+ const cells=makePieceCells(shellMaterial(b),COREM,core,pid,pts,i=>{const c=list[i];return b.dmg[c]?_c.set(b.col[c]).multiplyScalar(.7):b.col[c]},cL);
  pts.forEach(p=>p.sub(cL));
  list.forEach(c=>removeCell(b,c,0));
  const pos=toWorld(b,cL,new V3()),q=b.q.clone(),view=mountPiece(cells,pos,q);

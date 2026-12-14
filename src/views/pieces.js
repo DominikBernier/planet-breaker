@@ -16,4 +16,5 @@ function hidePieceCell(v,core,id){(core?v.mc:v.ms).setMatrixAt(id,ZERO)}
 function pieceCellsChanged(v){v.ms.instanceMatrix.needsUpdate=v.mc.instanceMatrix.needsUpdate=true}
 function syncPieceView(pc){pc.view.g.position.copy(pc.pos);pc.view.g.quaternion.copy(pc.q)}
 function removePieceModel(v){gs.world.remove(v.g)}
-export {hidePieceCell,makePieceCells,mountPiece,pieceCellsChanged,pieceMaterials,removePieceModel,syncPieceView};
+const shellMaterial=b=>b.shell.material;
+export {hidePieceCell,makePieceCells,mountPiece,pieceCellsChanged,pieceMaterials,removePieceModel,shellMaterial,syncPieceView};

@@ -10,7 +10,7 @@ import {dust} from '../fx/debris.js';
 import {atmoTarget,converge,fxBeam,fxRing,fxSphere} from '../fx/effects.js';
 import {sparks,starFlash} from '../render/look.js';
 import {toast} from '../ui/hud.js';
-import {beamFadeView,beamView,laserView,launchChargeOrb,makeChargeOrb,makeHeroBeam,makeLaserFx,placeFx,removeBeamFx,removeLaserFx,removeModel,scaleFx,spinRing} from '../views/fx-models.js';
+import {HEROBEAM,beamFadeView,beamView,laserView,launchChargeOrb,makeBeamFx,makeChargeOrb,makeLaserFx,placeFx,removeBeamFx,removeLaserFx,removeModel,scaleFx,spinRing,worldPos} from '../views/fx-models.js';
 import {camDir,hero,sparkV} from '../views/hero.js';
 import {carveAll,solidAt} from '../world/buildings.js';
 import {explodeCar,launchCar} from '../world/cars.js';
@@ -56,7 +56,7 @@ function updLaser(dt){if(!LZ)return;if(P.rag||gs.state!=='play'){laserEnd();retu
   for(const c of gs.cars)if(!c.dead&&!c.held&&!c.thrown&&c.pos.distanceToSquared(q)<3){hit=q;kind='c';he=c;break}if(he)break}
  if(!hit)hit=o.clone().addScaledVector(f,260);
  // the beams: one from each eye
- const hw=new V3();hero.sockets.head.getWorldPosition(hw);const rt=new V3().crossVectors(P.fwd,up).normalize(),fl=1+.25*Math.sin(gs.T*70);
+ const hw=worldPos(hero.sockets.head);const rt=new V3().crossVectors(P.fwd,up).normalize(),fl=1+.25*Math.sin(gs.T*70);
  laserView(LZ.fx,hw,hit,P.fwd,rt,up,a,fl,!!kind);
  // small glowing motes crackling along the beams
  {const e0=hw.clone().addScaledVector(P.fwd,.3),dl=hit.distanceTo(e0);for(let i=0;i<4;i++){const q=e0.clone().lerp(hit,Math.random()*Math.min(1,60/(dl||1)));sparkV(q.add(rndDir().multiplyScalar(rnd(.1,.45))),rndDir().multiplyScalar(rnd(1,3)).addScaledVector(f,rnd(2,6)),pick([0xff3b5c,0xff8a9a,0xffd0d8,0xffb36b]),rnd(.15,.3))}}
@@ -76,7 +76,7 @@ function abRelease(kind,dirO){const A=P.ab;if(!A||A.kind!==kind)return;P.ab=null
  const f=dirO?dirO.clone():camDir(),ks=.3+.7*q;P.abT=0;ABCD[kind]=TUNE.specials.cooldown;
  if(kind==='ball'){const g=launchChargeOrb(A.o,p);
   gs.projs.push({pos:p.clone(),m:g,v:f.clone().multiplyScalar(TUNE.specials.ballSpeed),life:4,kind:'pe',ks,sz:A.sz,t:0});sfx('whoosh',p);sfx('heavy',p,.4);fxRing(p,f,2.2*A.sz,0xffe6a8,.3,.8);gs.shake=Math.max(gs.shake,.3)}
- else{const fx=makeHeroBeam();
+ else{const fx=makeBeamFx(HEROBEAM);
   const up=P.pos.clone().normalize(),hand=P.pos.clone().addScaledVector(up,1.55).addScaledVector(new V3().crossVectors(P.fwd,up).normalize(),.45).addScaledVector(f,1.2);
   gs.PB={orig:hand,dir:f.clone(),len:0,fx,fade:-1,icd:0,ks,w:ks};sfx('heavy',hand);sfx('whoosh',hand);fxRing(hand,f,4*ks,0xb6ffd8,.35,.8);starFlash(hand,6,0xb6ffd8,.25);gs.shake=Math.max(gs.shake,.4)}}
 function updPBeam(dt){const b=gs.PB;

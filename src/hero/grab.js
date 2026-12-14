@@ -14,9 +14,9 @@ import {heatTrail,land,meteorStrike} from './player.js';
 import {spawnOrb} from '../powers/items.js';
 import {impactFrame,sparks,starFlash} from '../render/look.js';
 import {toast} from '../ui/hud.js';
-import {cloneFire,crackRadius,crackStart,fireAt,makeChunkCells,makeHeldRock,mountChunk,removeModel,shakeCell} from '../views/fx-models.js';
+import {cloneFire,crackRadius,crackStart,fireAt,makeChunkCells,makeHeldRock,mountChunk,poseEnemy,removeModel,shakeCell} from '../views/fx-models.js';
 import {camDir} from '../views/hero.js';
-import {moveModel,syncHeldView} from '../views/movers.js';
+import {syncHeldView} from '../views/movers.js';
 import {_L,carveAll,cellRange,idx,lcell,removeCell,solidAt,toLocal,toWorld} from '../world/buildings.js';
 import {explodeCar,launchCar} from '../world/cars.js';
 import {carvePieces,pieceAt,shatterHeld} from '../world/pieces.js';
@@ -62,7 +62,7 @@ function updGrab(dt){if(!gs.grab){P.gcharge=0;return}const g=gs.grab,up=P.pos.cl
  if(g.k==='tank'||g.k==='car'){const o=g.k==='tank'?g.e:g.c;
   if((g.k==='tank'&&(o.dead||o.ko))||(g.k==='car'&&o.dead)){cancelGrab();return}
   g.p=(g.k==='tank'?o.pos.clone().addScaledVector(o.pos.clone().normalize(),1.6):o.pos.clone().addScaledVector(up,.7));
-  const jit=rndDir().multiplyScalar(.06+.1*P.gcharge);if(g.k==='tank'){g.jp=o.pos.clone().add(jit);moveModel(o.m.root,g.jp)}else{o.pos.add(jit);o.view.sync(o)}
+  const jit=rndDir().multiplyScalar(.06+.1*P.gcharge);if(g.k==='tank'){g.jp=o.pos.clone().add(jit);o.modelPos.copy(g.jp);poseEnemy(o)}else{o.pos.add(jit);o.view.sync(o)}
   const st=Math.floor(P.gcharge*3);if(st>g.stage){g.stage=st;sparks(g.p,10,8);dust(g.p.clone().setLength(R+.3),1.5,1);gs.shake=Math.max(gs.shake,.12);P.jolt=.12;sfx('hit',null,.4)}
   if(P.gcharge>=1){const k=g.k;gs.grab=null;P.gcharge=0;o.grabbed=false;pickUp(k==='tank'?{k:'enemy',e:o}:{k:'car',c:o});gs.HOLD.anim=0;gs.HOLD.start=(k==='tank'?g.jp:o.pos).clone();gs.HOLD.s0=1;impactFrame(g.p,0)}
   return}
@@ -79,7 +79,7 @@ function updGrab(dt){if(!gs.grab){P.gcharge=0;return}const g=gs.grab,up=P.pos.cl
   else dust(g.surf.clone().addScaledVector(rndDir().addScaledVector(g.n,0).normalize(),rad*.8),1,1)}}
 function pickUp(g){const up=P.pos.clone().normalize();P.throwT=9;
  if(g.k==='enemy'){const e=g.e;e.held=true;e.vel.set(0,0,0);if(e.laser){removeModel(e.laser);e.laser=null}if(e.b){e.b.sniper=null;e.b=null}
-  if(e.type!=='rival')unflash(e);const tank=e.type==='tank'||e.type==='armor'||e.type==='jet';gs.HOLD={kind:'enemy',e,obj:e.m.root,pos:e.m.root.position.clone(),q:e.m.root.quaternion.clone(),sc:new V3(1,1,1),lift:e.type==='jet'?4.6:tank?3.6:2.9,impactR:e.type==='jet'?6:tank?5:2.4,dmg:tank?160:50,col:e.d.armor}}
+  if(e.type!=='rival')unflash(e);const tank=e.type==='tank'||e.type==='armor'||e.type==='jet';gs.HOLD={kind:'enemy',e,obj:e.m.root,pos:e.modelPos,q:e.modelQ,sc:new V3(1,1,1),lift:e.type==='jet'?4.6:tank?3.6:2.9,impactR:e.type==='jet'?6:tank?5:2.4,dmg:tank?160:50,col:e.d.armor}}
  else{const c=g.c;c.held=true;gs.HOLD={kind:'car',c,obj:c.view.root,pos:c.pos,q:c.q,sc:new V3(1,1,1),lift:3.1,impactR:4,dmg:90,col:c.col}}
  sparks(gs.HOLD.pos.clone(),10,8);sfx('pickup')}
 function ripChunk(p,r,pref){
@@ -103,7 +103,7 @@ function dropHeld(){const h=gs.HOLD;gs.HOLD=null;h.vel=P.vel.clone();h.spin=rndD
 function throwHeld(){if(!gs.HOLD)return;const h=gs.HOLD;gs.HOLD=null;h.fromSpace=P.pos.length()-R>180;const up=P.pos.clone().normalize(),dir=camDir();h.vel=dir.multiplyScalar(TUNE.throw.speed).addScaledVector(up,4).add(P.vel.clone().multiplyScalar(.5));
  h.spin=rndDir();h.t=0;markThrown(h);gs.thrown.push(h);P.throwT=0;sfx('whoosh');fxRing(h.pos.clone(),h.vel.clone().normalize(),2.5,0xffffff,.25,.5)}
 function grabRival(e){pfxOff(e);e.held=true;e.vel.set(0,0,0);e.close=0;if(e.ball){removeModel(e.ball);e.ball=null}if(e.orbB){removeModel(e.orbB);e.orbB=null}if(e.beam){e.beam.fade=0}e.st='stun';e.t=0;
- gs.HOLD={kind:'rival',e,obj:e.m.root,pos:e.m.root.position.clone(),q:e.m.root.quaternion.clone(),sc:new V3(1,1,1),impactR:5.5,dmg:180,col:0x8a1a3a,t:0,cd:0};sparks(e.pos.clone(),16,10);impactFrame(e.pos.clone(),0);sfx('hit');toast('Got him!','Smash him through buildings or slam him into the ground (dash for a bigger slam)');}
+ gs.HOLD={kind:'rival',e,obj:e.m.root,pos:e.modelPos,q:e.modelQ,sc:new V3(1,1,1),impactR:5.5,dmg:180,col:0x8a1a3a,t:0,cd:0};sparks(e.pos.clone(),16,10);impactFrame(e.pos.clone(),0);sfx('hit');toast('Got him!','Smash him through buildings or slam him into the ground (dash for a bigger slam)');}
 function groundBlast(p,big,ex,eDmg){const up=p.clone().normalize(),k=big?1:0;
  crater(p,big?11:6.5,big?3.8:2.3);carveAll(p,big?8.5:5,.7,null,1.7);carvePieces(p,big?9:5.5,8);knockProps(p,big?26:15,big?32:22);
  for(const c of gs.cars)if(!c.dead&&!c.fly&&c.pos.distanceTo(p)<(big?22:12))launchCar(c,c.pos.clone().sub(p).normalize());

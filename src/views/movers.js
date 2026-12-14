@@ -7,6 +7,4 @@ function syncProjView(pr,dt){const m=pr.m;m.position.copy(pr.pos);
 function syncOrbView(o,dt){o.m.position.copy(o.pos);o.m.rotation.y+=dt*2}
 function dropView(o){gs.world.remove(o.m)}
 function syncHeldView(h){h.obj.position.copy(h.pos);h.obj.quaternion.copy(h.q)}
-// moves a model that has no data of its own to follow (a tank shaking while the hero strains to lift it)
-function moveModel(root,pos){root.position.copy(pos)}
-export {dropView,moveModel,syncHeldView,syncOrbView,syncProjView};
+export {dropView,syncHeldView,syncOrbView,syncProjView};

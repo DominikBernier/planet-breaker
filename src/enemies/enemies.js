@@ -2,7 +2,7 @@ import {sfx} from '../audio/sound.js';
 import {G,R,S} from '../core/constants.js';
 import {P,gs} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
-import {$,V3,_v,clamp,orient,perp,pick,rnd,rndDir} from '../core/util.js';
+import {$,Q4,V3,_v,basis,clamp,perp,pick,rnd,rndDir} from '../core/util.js';
 import {gib,gore,unflash} from './gore.js';
 import {missileBlast,updJet} from './jets.js';
 import {bossDie,novaStart,updRival} from './rival.js';
@@ -13,7 +13,7 @@ import {ragdoll} from '../hero/ragdoll.js';
 import {maybeHeal,spawnOrb} from '../powers/items.js';
 import {PBALL} from '../powers/specials.js';
 import {impactFrame,sparks,starFlash} from '../render/look.js';
-import {addModel,hideSight,makeGrenade,makeShell,makeSight,makeTracer,removeModel,showSight,splat} from '../views/fx-models.js';
+import {addModel,hideSight,makeGrenade,makeShell,makeSight,makeTracer,poseEnemy,removeModel,showSight,socketWorld,splat} from '../views/fx-models.js';
 import {sparkV} from '../views/hero.js';
 import {createView} from '../views/index.js';
 import {dropView,syncProjView} from '../views/movers.js';
@@ -33,8 +33,8 @@ const EN={
  boss:{s:3.4,r:.75,h:2.3,body:0x241c2c,armor:0x564861,visor:0xff3355,wide:1.45,gun:0},
  rival:{s:1.8,r:.6,h:2.3,body:0x2a1238,armor:0x8a1a3a,visor:0xff3355,wide:1,gun:0}};
 function spawnEnemy(type,pos){const d=EN[type],m=createView(type,d);addModel(m.root);
- const e={type,d,m,pos:pos.clone(),vel:new V3(),hp:TUNE.enemy[type].hp,max:TUNE.enemy[type].hp,cd:rnd(1.5,3),bn:0,bt:0,flash:0,strafe:Math.random()<.5?1:-1,stT:rnd(1,3),st:4,crush:0,ko:null,dead:false,charge:-rnd(0,1.5),aim:new V3(),laser:null};
- m.root.position.copy(pos);orient(m.root,pos.clone().normalize(),perp(pos.clone().normalize()));gs.enemies.push(e);return e}
+ const e={type,d,m,pos:pos.clone(),vel:new V3(),hp:TUNE.enemy[type].hp,max:TUNE.enemy[type].hp,cd:rnd(1.5,3),bn:0,bt:0,flash:0,strafe:Math.random()<.5?1:-1,stT:rnd(1,3),st:4,crush:0,ko:null,dead:false,charge:-rnd(0,1.5),aim:new V3(),laser:null,modelPos:pos.clone(),modelQ:new Q4()};
+ basis(pos.clone().normalize(),perp(pos.clone().normalize()),e.modelQ);poseEnemy(e);gs.enemies.push(e);return e}
 function capDist(e,p){const up=_v.copy(e.pos).normalize(),s=e.d.s,a=e.pos.clone().addScaledVector(up,.35*s),b=e.pos.clone().addScaledVector(up,(e.d.h-.3)*s);
  const ab=b.sub(a),t=clamp(p.clone().sub(a).dot(ab)/ab.lengthSq(),0,1);return a.addScaledVector(ab,t).distanceTo(p)-e.d.r*s}
 function damageEnemy(e,dmg,dir,at){if(e.held||e.thrown)return;
@@ -55,7 +55,8 @@ function damageArea(p,rad,dmg,o){o=o||{};
  if(o.player&&P.pos.clone().addScaledVector(P.pos.clone().normalize(),1).distanceTo(p)<rad*.8)hurt(o.player)}
 
 // ---------- enemy weapons and behaviour: rifle and sniper fire, tank shells, the per-frame enemy update
-function fire(e,mi,target,kind){e.m.root.updateMatrixWorld(true);const mp=e.m.sockets.muzzles[mi].getWorldPosition(new V3());
+const _qe=new Q4();
+function fire(e,mi,target,kind){const mp=socketWorld(e.m,e.m.sockets.muzzles[mi]);
  const dir=target.clone().sub(mp).normalize(),up=mp.clone().normalize();
  if(kind==='b'){dir.add(rndDir().multiplyScalar(.045)).normalize();const m=makeTracer(mp,dir);
   gs.projs.push({pos:mp.clone(),m,v:dir.multiplyScalar(34),life:2.5,kind,dmg:TUNE.enemyDmg.rifle});fxSphere(mp,.35,0xffe08a,.06,.8)}
@@ -102,7 +103,7 @@ function updEnemies(dt){SNIPED=0;SHW=[];gs.JETW=0;gs.MISW=0;
   if(e.type==='rival'){updRival(e,dt);continue}
   if(e.type==='jet'){updJet(e,dt);continue}
   if(e.grabbed){m.glow(.15+.15*Math.sin(gs.T*30));continue}
-  if(e.ko){e.ko.t+=dt;e.vel.addScaledVector(up,-G*dt);e.pos.addScaledVector(e.vel,dt);m.root.position.copy(e.pos);m.root.rotateOnAxis(e.ko.axis,e.ko.w*dt);
+  if(e.ko){e.ko.t+=dt;e.vel.addScaledVector(up,-G*dt);e.pos.addScaledVector(e.vel,dt);e.modelPos.copy(e.pos);e.modelQ.multiply(_qe.setFromAxisAngle(e.ko.axis,e.ko.w*dt));poseEnemy(e);
    if(e.gibbed){e.dead=true;continue}if(e.ko.t>.25&&(e.pos.length()<GR(e.pos)+.3||solidAt(e.pos))||e.ko.t>4){e.dead=true;if(e.type!=='armor'&&e.m.humanoid){gib(m.root,e.vel.clone().multiplyScalar(.3),0);splat(e.pos,rnd(1.2,1.8))}else removeModel(m.root);burst(e.pos.clone().setLength(Math.max(R+.5,e.pos.length())),e.d.armor,e.type==='tank'?14:6,e.type==='tank'?.6:.35,6)}continue}
   const to=chest.clone().sub(e.pos),dist=to.length(),tan=to.clone().addScaledVector(up,-to.dot(up));if(tan.lengthSq()>1e-6)tan.normalize();else tan.copy(perp(up));
   let sp=0;
@@ -130,12 +131,12 @@ function updEnemies(dt){SNIPED=0;SHW=[];gs.JETW=0;gs.MISW=0;
    if(e.type==='boss'){e.crush-=dt;if(e.crush<=0){e.crush=.25;for(const h of[2,5,8])carveAll(e.pos.clone().addScaledVector(up,h).addScaledVector(tan,1.5),3.2,1,tan)}}
    else{const c=e.pos.clone().addScaledVector(up,e.d.r*s+.1),c0=c.clone();_nA.set(0,0,0);if(collide(c,e.d.r*s,_nA)){e.pos.add(c.sub(c0));_nA.normalize();const vn=e.vel.dot(_nA);if(vn<0)e.vel.addScaledVector(_nA,-vn)}}
    sp=clamp(tv.length()/Math.max(spd,1),0,1.2)}
-  orient(m.root,up,tan);m.root.position.copy(e.pos);
+  basis(up,tan,e.modelQ);e.modelPos.copy(e.pos);poseEnemy(e);
   e.flash-=dt;m.update(e,dt,sp); // walk cycle, hit glow, flinch
   e.cd-=dt;
   if(e.type==='soldier'){if(e.cd<=0&&dist<48){e.bn=3;e.cd=rnd(2.2,2.8)}if(e.bn>0){e.bt-=dt;if(e.bt<=0){fire(e,0,chest,'b');sfx('shot',e.pos);e.bn--;e.bt=.12}}}
   else if(e.type==='armor'){const tl=chest.clone().sub(e.pos),fwdL=tan.clone(),hgt=tl.dot(up),hz=Math.sqrt(Math.max(1,tl.lengthSq()-hgt*hgt));m.aimBarrel(clamp(Math.atan2(hgt,hz)+.12,-.15,.6));
-   e.m.root.updateMatrixWorld(true);const mp=m.sockets.muzzles[0].getWorldPosition(new V3());
+   const mp=socketWorld(m,m.sockets.muzzles[0]);
    if(!e.sh){m.setBeacon(false);if(e.cd<=0&&dist<140){{{const j=perp(up).applyAxisAngle(up,rnd(0,6.28)).multiplyScalar(rnd(12,26));e.sh={t:0,fake:e.pos.clone().add(j)};sfx('charged',e.pos,.5)}}}}
    else{e.sh.t+=dt;SHW.push(e.sh.fake);m.setBeacon(Math.sin(gs.T*(e.sh.t>2?40:14))>0);if(Math.random()<.3)dust(mp.clone(),.8,1,0x9a9080);
     if(e.sh.t>2.8){fireShell(e,mp,chest,up);e.sh=null;e.cd=rnd(6,9)}}}
@@ -147,7 +148,7 @@ function updEnemies(dt){SNIPED=0;SHW=[];gs.JETW=0;gs.MISW=0;
    $('bossb').style.width=Math.max(0,e.hp/e.max*100)+'%'}
   else if(e.type==='sniper'){
    if(!e.laser)e.laser=makeSight();
-   e.m.root.updateMatrixWorld(true);const mp=m.sockets.muzzles[0].getWorldPosition(new V3());
+   const mp=socketWorld(m,m.sockets.muzzles[0]);
    if(dist>120){e.charge=Math.min(e.charge,0);hideSight(e.laser);continue}
    e.charge+=dt;
    if(e.charge<0){hideSight(e.laser);e.aim.copy(chest);continue}

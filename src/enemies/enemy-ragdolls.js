@@ -1,7 +1,7 @@
 import {sfx} from '../audio/sound.js';
 import {G,R} from '../core/constants.js';
 import {gs} from '../core/state.js';
-import {V3,orient,perp,pick,rnd} from '../core/util.js';
+import {V3,basis,perp,pick,rnd} from '../core/util.js';
 import {capDist,damageEnemy} from './enemies.js';
 import {gore,unflash} from './gore.js';
 import {bossDie} from './rival.js';
@@ -11,7 +11,7 @@ import {_qr,_rgY} from '../hero/ragdoll.js';
 import {maybeHeal} from '../powers/items.js';
 import {impactFrame,sparks,starFlash} from '../render/look.js';
 import {toast} from '../ui/hud.js';
-import {removeModel} from '../views/fx-models.js';
+import {poseEnemy,removeModel} from '../views/fx-models.js';
 import {carveAll} from '../world/buildings.js';
 import {launchCar} from '../world/cars.js';
 import {carvePieces} from '../world/pieces.js';
@@ -29,6 +29,7 @@ function ragdollEnemy(e,dir,at,quiet){const up=e.pos.clone().normalize(),rv=e.ty
 function ragShock(p,big){const up=p.clone().normalize();fxRing(p.clone().addScaledVector(up,.3),up,big?10:7,0xffffff,.45,.6);fxSphere(p,big?4:2.6,0xffb36b,.3,.5);sparks(p,big?40:24,16);dust(p,big?4:2.6,3);knockProps(p,big?9:6,20);
  for(const o of gs.enemies)if(!o.ko&&!o.thrown&&!o.held&&o.type!=='rival'&&capDist(o,p)<(big?7:5))damageEnemy(o,150,o.pos.clone().sub(p).normalize());
  for(const c of gs.cars)if(!c.dead&&!c.fly&&c.pos.distanceTo(p)<(big?8:5))launchCar(c,c.pos.clone().sub(p).normalize());sfx('boom',p,.7)}
+const _rgX=new V3(1,0,0);
 function updRags(dt){for(const e of gs.rags){const g=e.rg,m=e.m,s=e.d.s,rv=e.type==='rival',tk=e.type==='tank';g.t+=dt;g.free+=dt;let up=e.pos.clone().normalize();
   g.vel.addScaledVector(up,-(G+62)*dt);if(!g.skid)g.ang+=dt*(7+g.vel.length()*.08);
   e.pos.addScaledVector(g.vel,dt);up=e.pos.clone().normalize();const sp=g.vel.length(),d=g.vel.clone().divideScalar(sp||1),c=e.pos.clone().addScaledVector(up,s*.9);
@@ -43,9 +44,10 @@ function updRags(dt){for(const e of gs.rags){const g=e.rg,m=e.m,s=e.d.s,rv=e.typ
    g.d+=ts*dt;if(Math.random()<.7)dust(e.pos.clone().addScaledVector(up,.2),1+ts*.03,1);if(Math.random()<.4)chunk(e.pos.clone().addScaledVector(up,.4),d.clone().multiplyScalar(-rnd(2,5)).addScaledVector(up,rnd(4,9)),rnd(.2,.5),pick([0x6f5f58,0x5a4a68]));
    if((rv||tk)&&g.d>4&&ts>8){g.d=0;crater(e.pos.clone(),rv?3:2.2,rv?1.4:1)}}
   // pose: tumbling in the air, flat on the back while dragged
-  m.root.position.copy(e.pos);const hd=g.hd.clone().addScaledVector(up,-g.hd.dot(up)).normalize();orient(m.root,up,hd.lengthSq()>.5?hd:perp(up));
-  if(g.skid){m.root.rotateX(1.45);m.root.position.addScaledVector(up,.35*s)}
-  else{m.root.quaternion.multiply(_qr.setFromAxisAngle(g.ax,g.ang));const cc=_rgY.set(0,1,0).applyQuaternion(m.root.quaternion);m.root.position.addScaledVector(up,s).addScaledVector(cc,-s)}
+  e.modelPos.copy(e.pos);const hd=g.hd.clone().addScaledVector(up,-g.hd.dot(up)).normalize();basis(up,hd.lengthSq()>.5?hd:perp(up),e.modelQ);
+  if(g.skid){e.modelQ.multiply(_qr.setFromAxisAngle(_rgX,1.45));e.modelPos.addScaledVector(up,.35*s)}
+  else{e.modelQ.multiply(_qr.setFromAxisAngle(g.ax,g.ang));const cc=_rgY.set(0,1,0).applyQuaternion(e.modelQ);e.modelPos.addScaledVector(up,s).addScaledVector(cc,-s)}
+  poseEnemy(e);
   if(rv&&e.hp<=0){g.done=1;bossDie(e);continue}
   if((g.skid&&sp<6)||g.t>6){g.done=1;e.rg=null;e.thrown=false;
    if(rv){e.st='stun';e.t=0;e.vel.set(0,0,0)}

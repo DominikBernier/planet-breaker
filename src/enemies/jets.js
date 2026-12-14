@@ -2,14 +2,14 @@ import {AC,AU,sfx} from '../audio/sound.js';
 import {R} from '../core/constants.js';
 import {camera} from '../core/renderer.js';
 import {P,gs} from '../core/state.js';
-import {Q4,V3,_m,clamp,damp,perp,pick,rnd,rndDir} from '../core/util.js';
+import {Q4,V3,ZAX,_m,clamp,damp,perp,pick,rnd,rndDir} from '../core/util.js';
 import {damageArea,spawnEnemy} from './enemies.js';
 import {chunk,dust} from '../fx/debris.js';
 import {fxRing,fxSphere} from '../fx/effects.js';
 import {hurt} from '../hero/player.js';
 import {maybeHeal} from '../powers/items.js';
 import {impactFrame,sparks} from '../render/look.js';
-import {cloneFire,makeMissile,makeTrail,removeModel} from '../views/fx-models.js';
+import {cloneFire,makeMissile,makeTrail,poseEnemy,removeModel} from '../views/fx-models.js';
 import {sparkV} from '../views/hero.js';
 import {JETPTS} from '../views/jet.js';
 import {carveAll} from '../world/buildings.js';
@@ -40,7 +40,7 @@ function updJet(e,dt){const up=e.pos.clone().normalize(),m=e.m,alt=e.pos.length(
  e.dir.copy(e.hd).multiplyScalar(Math.cos(e.pitch)).addScaledVector(up,Math.sin(e.pitch)).normalize();e.bank=damp(e.bank,clamp(-e.tr*2.4,-1.25,1.25),2,dt);
  const spd=e.js==='attack'?40:e.js==='extend'||e.js==='break'?44:42;e.pos.addScaledVector(e.dir,spd*dt);if(e.pos.length()<GR(e.pos)+14)e.pos.setLength(GR(e.pos)+14);
  const nu=e.pos.clone().normalize();{const qq=new Q4().setFromUnitVectors(up,nu);e.hd.applyQuaternion(qq);e.hd.addScaledVector(nu,-e.hd.dot(nu)).normalize();e.dir.applyQuaternion(qq).normalize()} // follow the curve of the planet
- const fw=e.dir.clone();const yz=nu.clone().addScaledVector(fw,-nu.dot(fw)).normalize();_m.lookAt(new V3(),fw,yz);m.root.quaternion.setFromRotationMatrix(_m);m.root.rotateZ(e.bank);m.root.position.copy(e.pos);
+ const fw=e.dir.clone();const yz=nu.clone().addScaledVector(fw,-nu.dot(fw)).normalize();_m.lookAt(new V3(),fw,yz);e.modelQ.setFromRotationMatrix(_m).multiply(_qj.setFromAxisAngle(ZAX,e.bank));e.modelPos.copy(e.pos);poseEnemy(e);
  m.thrust(spd);
  if(!e.trail)e.trail=makeTrail(e);
  e.flash-=dt;m.update(e,dt);
@@ -66,7 +66,7 @@ function fireBlast(p,k,air){const up=p.clone().normalize();fxSphere(p,6*k,0xff7a
  if(!air){dust(p,4*k,6,0x3a3236);dust(p.clone().addScaledVector(up,2*k),3*k,4,0x4a4246)}sfx('boom',p)}
 // a destroyed jet: mid-air fireball, the airframe breaks up around where it was hit (small bits near the hit,
 // bigger sections further away), and every burning section that reaches the ground explodes and leaves a crater
-function jetShatter(e,dir,hitP){if(e.dead)return;e.dead=true;removeModel(e.m.root);const p=e.pos.clone(),q=e.m.root.quaternion.clone(),inv=q.clone().invert(),up=p.clone().normalize();
+function jetShatter(e,dir,hitP){if(e.dead)return;e.dead=true;removeModel(e.m.root);const p=e.pos.clone(),q=e.modelQ.clone(),inv=q.clone().invert(),up=p.clone().normalize();
  const v=e.dir.clone().multiplyScalar((e.cs||40)*.75).addScaledVector(dir,14),pts=JETPTS.a,cols=JETPTS.c,n=pts.length;
  const li=(hitP||p.clone().addScaledVector(dir,-2)).clone().sub(p).applyQuaternion(inv);let ic=pts[0],bd=1e9;for(const x of pts){const d=x.distanceToSquared(li);if(d<bd){bd=d;ic=x}}
  const keep=[],near=[],far=[];pts.forEach((x,i)=>{const d=x.distanceTo(ic);if(d<1.6){chunk(x.clone().applyQuaternion(q).add(p),rndDir().multiplyScalar(rnd(8,16)).add(v),rnd(.25,.55),cols[i])}else{keep.push(i);(d<4?near:far).push(i)}});
@@ -85,6 +85,7 @@ function jetCrash(pc,wp){if(pc.gone)return;const g=wp.clone().setLength(GR(wp)),
  crater(g,r,r*.5);fireBlast(g,.5+k*.22);fxSphere(g.clone().addScaledVector(g.clone().normalize(),1.5),r*1.6,0xff7a2e,.9,.5);dust(g,r,4,0x2e2a2c);
  carveAll(g,r*.75,.6,null,1);knockProps(g,r*2,22);damageArea(g,r*1.3,45,{player:10});gs.shake=Math.max(gs.shake,clamp(1-g.distanceTo(P.pos)/70,0,1)*.6);
  if(pc.fire){removeModel(pc.fire);pc.fire=null}pieceShatter(pc);pc.gone=true}
+const _qj=new Q4();
 function fireMissile(e){const fw=e.dir.clone(),up=e.pos.clone().normalize(),sd=new V3().crossVectors(fw,up).normalize().multiplyScalar(e.mis%2?1.6:-1.6),p=e.pos.clone().add(sd).addScaledVector(up,-.5);
  const g=makeMissile(p);
  gs.projs.push({pos:p.clone(),m:g,v:fw.clone().multiplyScalar(52),life:6,kind:'missile',t:0});sfx('whoosh',p,.7)}

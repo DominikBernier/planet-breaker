@@ -2,17 +2,17 @@ import {sfx} from '../audio/sound.js';
 import {ITEMS} from '../core/constants.js';
 import {P,gs} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
-import {$,TOUCH,V3,clamp,damp,orient,perp,pick,rnd,rndDir} from '../core/util.js';
+import {$,TOUCH,V3,basis,clamp,damp,perp,pick,rnd,rndDir} from '../core/util.js';
 import {capDist,damageArea,damageEnemy} from './enemies.js';
 import {ragdollEnemy} from './enemy-ragdolls.js';
 import {burst,chunk,dust,shockPuff} from '../fx/debris.js';
-import {BALLC,BEAMC,atmoTarget,beamFire,converge,fxBeam,fxRing,fxSphere,updBeam} from '../fx/effects.js';
+import {BALLC,BEAMC,atmoTarget,converge,fxBeam,fxRing,fxSphere} from '../fx/effects.js';
 import {_nA,hurt} from '../hero/player.js';
 import {ragdoll} from '../hero/ragdoll.js';
 import {grant} from '../powers/items.js';
 import {impactFrame,postU,sparks,starFlash} from '../render/look.js';
 import {toast,updateObj} from '../ui/hud.js';
-import {makeFistFlame,makeNova,makeRivalBall,makeRivalOrb,novaView,placeFx,relaunch,removeModel,spinRing} from '../views/fx-models.js';
+import {RIVALBEAM,beamFadeView,beamView,makeBeamFx,makeFistFlame,makeNova,makeRivalBall,makeRivalOrb,novaView,placeFx,poseEnemy,relaunch,removeBeamFx,removeModel,socketWorld,spinRing} from '../views/fx-models.js';
 import {sparkV} from '../views/hero.js';
 import {carveAll,collide} from '../world/buildings.js';
 import {explodeCar,launchCar} from '../world/cars.js';
@@ -67,11 +67,11 @@ function updRival(e,dt){
   if(e.t>6.5){e.st='hover';e.t=0;e.ramT=Math.max(e.ramT,1.5);fxRing(e.pos.clone().addScaledVector(up,1.5*s),up,5,0xff3355,.3,.6);toast('He shook it off','')}}
  else if(e.st==='pcharge'){e.vel.multiplyScalar(Math.exp(-5*dt));e.pos.addScaledVector(e.vel,dt);const PT=1.15,q=Math.min(1,e.t/PT);
   if(!e.pfx)e.pfx=makeFistFlame();
-  e.m.root.updateMatrixWorld(true);const fp=m.sockets.fistR.getWorldPosition(new V3());placeFx(e.pfx,fp,(.35+.7*q)*(1+.15*Math.sin(gs.T*40)));
+  const fp=socketWorld(m,m.sockets.fistR);placeFx(e.pfx,fp,(.35+.7*q)*(1+.15*Math.sin(gs.T*40)));
   m.glow(.22+.3*q*(Math.sin(gs.T*30)*.5+.5),.1+.12*q,0);if(Math.random()<.5+q*.4)sparkV(fp.clone().add(rndDir().multiplyScalar(rnd(3,7))),rndDir().multiplyScalar(-6),pick([0xffb020,0xffe08a,0xff7a2e]),.3);
   if(Math.random()<.35)converge(fp,1,5,12,[0xffb020,0xffe08a,0xff7a2e],.1+.05*q);if(e.t>PT){e.st='pdash';e.t=0;e.pdir=to.clone().normalize();e.hitP=0;sfx('whoosh',e.pos);fxRing(e.pos.clone().addScaledVector(up,1.5*s),e.pdir,5,0xffb020,.3,.7)}}
  else if(e.st==='pdash'){const want=to.clone().normalize();e.pdir.lerp(want,1-Math.exp(-2.2*dt)).normalize();e.vel.copy(e.pdir).multiplyScalar(56);e.pos.addScaledVector(e.vel,dt);face=e.pdir.clone().addScaledVector(up,-e.pdir.dot(up));
-  e.m.root.updateMatrixWorld(true);const fp=m.sockets.fistR.getWorldPosition(new V3());if(e.pfx)placeFx(e.pfx,fp);m.glow(.5,.24,0);
+  const fp=socketWorld(m,m.sockets.fistR);if(e.pfx)placeFx(e.pfx,fp);m.glow(.5,.24,0);
   const c=e.pos.clone().addScaledVector(up,1.4*s);const n=carveAll(c,3,.6,e.pdir,1.4);knockProps(c,5,18,e.pdir);if(n&&e.icd<=0){e.icd=.15;sparks(c,16,14,[0xffb020,0xffffff],e.pdir);dust(c,2,2)}e.icd-=dt;
   if(Math.random()<.8)sparkV(fp.clone(),e.pdir.clone().multiplyScalar(-14).add(rndDir().multiplyScalar(4)),pick([0xffb020,0xffe08a]),.3);
   if(!e.hitP&&(fp.distanceTo(chest)<3.2||c.distanceTo(chest)<3.4)){e.hitP=1;hurt(30);if(gs.state==='play'&&!P.rag){const kd=e.pdir.clone().addScaledVector(pu,-e.pdir.dot(pu)).normalize();ragdoll(kd.multiplyScalar(85).addScaledVector(pu,18))}
@@ -93,7 +93,7 @@ function updRival(e,dt){
  if(e.close>1.5&&e.st!=='repulse'){e.close=0;if(e.ball){removeModel(e.ball);e.ball=null}e.st='repulse';e.t=0;sfx('charged',e.pos)}
  const g=GR(e.pos)+.2;if(e.pos.length()<g)e.pos.setLength(g);
  if(e.st!=='ram'&&e.st!=='knock')for(const h of[.6*s,1.7*s]){const c=e.pos.clone().addScaledVector(up,h),c0=c.clone();_nA.set(0,0,0);if(collide(c,.55*s,_nA)){e.pos.add(c.sub(c0));_nA.normalize();const vn=e.vel.dot(_nA);if(vn<0)e.vel.addScaledVector(_nA,-vn)}}
- if(face.lengthSq()<1e-4)face=perp(up);orient(m.root,up,face.normalize());m.root.position.copy(e.pos);
+ if(face.lengthSq()<1e-4)face=perp(up);basis(up,face.normalize(),e.modelQ);e.modelPos.copy(e.pos);poseEnemy(e);
  m.update(e,dt); // pose, energy core and cape (src/views/rival.js)
  $('bossb').style.width=Math.max(0,e.hp/e.max*100)+'%'}
 const rivalArmored=e=>e.st==='charge'||e.st==='beamcharge'||e.st==='windup'||e.st==='pcharge'||e.st==='pdash';
@@ -133,7 +133,7 @@ function updNovas(dt){
   if(nv.t>1.8){removeModel(nv.g);nv.gone=true}}
  gs.novas=gs.novas.filter(n=>!n.gone);
  gs.atmoT-=dt;postU.atmoC.value.lerp(atmoTarget,1-Math.exp(-3*dt));postU.atmo.value=damp(postU.atmo.value,Math.max(gs.atmo,gs.atmoT>0?Math.min(1,gs.atmoT):0),4,dt);gs.atmo=0}
-function bossDie(e){e.dead=true;removeModel(e.m.root);pfxOff(e);if(e.ball)removeModel(e.ball);if(e.orbB)removeModel(e.orbB);if(e.beam)removeModel(e.beam.outer,e.beam.core,e.beam.head);const up=e.pos.clone().normalize(),c=e.pos.clone().addScaledVector(up,4);
+function bossDie(e){e.dead=true;removeModel(e.m.root);pfxOff(e);if(e.ball)removeModel(e.ball);if(e.orbB)removeModel(e.orbB);if(e.beam)removeBeamFx(e.beam.fx);const up=e.pos.clone().normalize(),c=e.pos.clone().addScaledVector(up,4);
  burst(c,0x564861,40,1.1,16);sparks(c,80,30);starFlash(c,24,0xffc48a,.4);impactFrame(c,1);dust(c,8,6,0x4a4440);sfx('boom');burst(c,0xff8a3c,20,.8,14);fxSphere(c,10,0xff8a3c,.6,.7);gs.shake=.8;gs.boss=null;gs.bossDone=true;
  $('bossbar').style.display='none';grant(pick(ITEMS));gs.clearT=2.5;updateObj()}
 function eballExplode(p){const up=p.clone().normalize(),hd=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2),d=hd.distanceTo(p);
@@ -141,4 +141,20 @@ function eballExplode(p){const up=p.clone().normalize(),hd=P.pos.clone().addScal
  sparks(p,90,22,[0xff4fd0,0xffffff,0xc59bff]);starFlash(p,16,0xff9be8,.3);fxSphere(p,9,0xff4fd0,.45,.6);fxRing(p,up,14,0xff9be8,.5,.6);dust(p,6,6,0x8a6aa0);
  impactFrame(p,d<60?1:0);gs.shake=Math.max(gs.shake,clamp(1-d/90,0,1)*.7);sfx('heavy',p);sfx('boom',p);
  if(d<11){hurt(Math.round(30*(1-d/11))+8);knockPlayer(hd.clone().sub(p).normalize().multiplyScalar(44).addScaledVector(P.pos.clone().normalize(),16),.6)}}
+// the Rival's beam: cupped hands, cyan charge, then a ray with a comet head that bores through buildings and detonates on you or the ground
+function beamFire(e,up,s){const fd1=P.pos.clone().sub(e.pos);fd1.addScaledVector(up,-fd1.dot(up)).normalize();const hands=e.pos.clone().addScaledVector(up,1.75*s).addScaledVector(new V3().crossVectors(fd1,up).normalize(),.55*s).addScaledVector(fd1,1.5*s),aim=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2).addScaledVector(P.vel,.2),dir=aim.sub(hands).normalize();
+ const fx=makeBeamFx(RIVALBEAM);e.beam={orig:hands,dir,len:0,fx,fade:-1,icd:0};e.st='beam';e.t=0;if(e.orbB){removeModel(e.orbB);e.orbB=null}
+ gs.shake=Math.max(gs.shake,.5);sfx('heavy',hands);sfx('whoosh',hands);fxRing(hands,dir,7,0x9ff4ff,.35,.8);starFlash(hands,10,0x9ff4ff,.25)}
+function updBeam(e,dt){const b=e.beam;if(!b)return;
+ if(b.fade>=0){b.fade+=dt;const o=Math.max(0,1-b.fade/.4);beamFadeView(b.fx,o);if(b.fade>.4){removeBeamFx(b.fx);e.beam=null}return}
+ const chest=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2);b.dir.lerp(chest.clone().sub(b.orig).normalize(),1-Math.exp(-.7*dt)).normalize();
+ const step=95*dt;let hit=null;
+ for(let k=0;k<4&&!hit;k++){b.len+=step/4;const tip=b.orig.clone().addScaledVector(b.dir,b.len);
+  if(tip.distanceTo(chest)<4)hit=tip;else if(tip.length()<GR(tip)+1.2)hit=tip;else if(b.len>170)hit=tip;
+  else{const n=carveAll(tip,3.2,.5,b.dir,1.6)+carvePieces(tip,3.4,4);if(n&&b.icd<=0){b.icd=.08;sparks(tip,18,16,BEAMC,b.dir);dust(tip,2.5,1,0x9fd8e8);sfx('hit',tip,.6)}knockProps(tip,6,20,b.dir)}}
+ b.icd-=dt;const tip=b.orig.clone().addScaledVector(b.dir,b.len),mid=b.orig.clone().addScaledVector(b.dir,b.len/2),w=1+.12*Math.sin(gs.T*50);
+ beamView(b.fx,mid,tip,b.dir,b.len,4.2*w,1.9,2.8*w);
+ if(Math.random()<.9)sparkV(tip.clone().add(rndDir().multiplyScalar(3)),b.dir.clone().multiplyScalar(-rnd(10,25)).add(rndDir().multiplyScalar(6)),pick(BEAMC),.35);
+ gs.atmo=Math.max(gs.atmo,.9);rumble(.25);
+ if(hit){novaStart(hit,true);b.fade=0;e.st='hover';e.t=0}}
 export {bossDie,knockPlayer,knockSmash,novaStart,pfxOff,rivalArmored,rivalKnock,rumble,updNovas,updRival};

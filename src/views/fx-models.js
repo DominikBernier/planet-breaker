@@ -77,9 +77,11 @@ function laserView(fx,hw,hit,fwd,rt,up,a,fl,on){
  fx.bm.forEach(([ob,cb],i)=>{const e0=hw.clone().addScaledVector(fwd,.3).addScaledVector(rt,i?.11:-.11).addScaledVector(up,.04),d=hit.clone().sub(e0),l=d.length();d.divideScalar(l||1);
   for(const m of[ob,cb]){m.position.copy(e0).addScaledVector(d,l/2);m.quaternion.setFromUnitVectors(YAX,d)}ob.scale.set(.36*a*fl,l,.36*a*fl);cb.scale.set(.13*a,l,.13*a);ob.material.opacity=.6*a});
  fx.spot.position.copy(hit);fx.spot.scale.setScalar((on?1.4:.01)*a*(1+.25*Math.sin(gs.T*60)))}
-function makeHeroBeam(){const outer=new THREE.Mesh(BEAM,fxMat(0x3fe89a,.55)),core=new THREE.Mesh(BEAM,new THREE.MeshBasicMaterial({color:0xeafff2,transparent:true,opacity:.95})),head=new THREE.Group(),
-   hc=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:0xf2fff6})),hg=new THREE.Mesh(SPH,fxMat(0x5affa0,.6)),tail=new THREE.Mesh(new THREE.ConeGeometry(1,1,24,1,true),fxMat(0x9affc8,.5));
- hg.scale.setScalar(1.6);tail.rotation.x=Math.PI/2;tail.position.z=-1.6;tail.scale.set(1.5,3.4,1.5);tail.material.side=THREE.DoubleSide;head.add(hg,hc,tail);gs.world.add(outer,core,head);return {outer,core,head}}
+// beams: the hero's green beam and the Rival's blue one (c: colours, hs: starting head size)
+const HEROBEAM={outer:0x3fe89a,core:0xeafff2,hc:0xf2fff6,hg:0x5affa0,tail:0x9affc8},RIVALBEAM={outer:0x3fd8ff,core:0xe8fdff,hc:0xf2feff,hg:0x5fe8ff,tail:0x8fe8ff,hs:2.8};
+function makeBeamFx(c){const outer=new THREE.Mesh(BEAM,fxMat(c.outer,.55)),core=new THREE.Mesh(BEAM,new THREE.MeshBasicMaterial({color:c.core,transparent:true,opacity:.95})),head=new THREE.Group(),
+   hc=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:c.hc})),hg=new THREE.Mesh(SPH,fxMat(c.hg,.6)),tail=new THREE.Mesh(new THREE.ConeGeometry(1,1,24,1,true),fxMat(c.tail,.5));
+ hg.scale.setScalar(1.6);tail.rotation.x=Math.PI/2;tail.position.z=-1.6;tail.scale.set(1.5,3.4,1.5);tail.material.side=THREE.DoubleSide;head.add(hg,hc,tail);if(c.hs)head.scale.setScalar(c.hs);gs.world.add(outer,core,head);return {outer,core,head}}
 function beamView(fx,mid,tip,dir,len,rOuter,rCore,headS){for(const[m,r]of[[fx.outer,rOuter],[fx.core,rCore]]){m.position.copy(mid);m.quaternion.setFromUnitVectors(YAX,dir);m.scale.set(r,len,r)}
  fx.head.position.copy(tip);fx.head.quaternion.setFromUnitVectors(ZAX,dir);fx.head.scale.setScalar(headS)}
 function beamFadeView(fx,o){fx.outer.material.opacity=.55*o;fx.core.material.opacity=.95*o;fx.head.visible=false}
@@ -95,4 +97,17 @@ function makeChunkCells(b,cells,pts,cL){const mesh=new THREE.InstancedMesh(CELLG
  cells.forEach((c,i)=>{_m.makeScale(S,S,S).setPosition(pts[i]);mesh.setMatrixAt(i,_m);mesh.setColorAt(i,_c.set(b.col[c]))});return mesh}
 function mountChunk(mesh,p,q){const g=new THREE.Group();g.add(mesh);g.position.copy(p);g.quaternion.copy(q);gs.world.add(g);return g}
 function makeHeldRock(col,p,sc){const m=new THREE.Mesh(new THREE.DodecahedronGeometry(1,1),cmat(col));m.scale.copy(sc);m.position.copy(p);gs.world.add(m);return m}
-export {FIRE,SPLATS,TRAILS,addModel,beamFadeView,beamView,cloneFire,crackRadius,crackStart,fireAt,hideSight,laserView,launchChargeOrb,makeChargeOrb,makeChunkCells,makeFistFlame,makeGrenade,makeHealModel,makeHeldRock,makeHeroBeam,makeLaserFx,makeMissile,makeNova,makeOrbModel,makeRivalBall,makeRivalOrb,makeShell,makeSight,makeTracer,makeTrail,mountChunk,novaView,placeFx,relaunch,removeBeamFx,removeLaserFx,removeModel,scaleFx,shakeCell,showSight,spinRing,splat,updTrails};
+// gore: limbs torn off a model (view.detach) fly as data (pos, q, sc in gs GIBS records); these read and follow them
+// (brings o's world matrix up to date too: the torso's blood drip reads it)
+function modelTransform(o){o.updateWorldMatrix(true,false);return {pos:o.position.clone(),q:o.quaternion.clone(),sc:o.scale.clone()}}
+function syncGib(g){g.o.position.copy(g.pos);g.o.quaternion.copy(g.q);g.o.scale.copy(g.sc)}
+function worldPos(o){return o.getWorldPosition(new V3())}
+function partPoint(o,x,y,z){return o.localToWorld(new V3(x,y,z))}
+function partAttached(o){return !!o.parent}
+// a socket's world position (muzzles, fists), after bringing the model's matrices up to date
+function socketWorld(m,s){m.root.updateMatrixWorld(true);return s.getWorldPosition(new V3())}
+// enemies: gameplay computes each model's pose (e.modelPos, e.modelQ: position and rotation, ragdoll tilt included)
+function poseEnemy(e){e.m.root.position.copy(e.modelPos);e.m.root.quaternion.copy(e.modelQ)}
+// a socket's world position after updating it and its children (the hero's fist)
+function socketPoint(s){s.updateMatrixWorld(true);return s.getWorldPosition(new V3())}
+export {FIRE,HEROBEAM,RIVALBEAM,SPLATS,TRAILS,addModel,beamFadeView,beamView,cloneFire,crackRadius,crackStart,fireAt,hideSight,laserView,launchChargeOrb,makeBeamFx,makeChargeOrb,makeChunkCells,makeFistFlame,makeGrenade,makeHealModel,makeHeldRock,makeLaserFx,makeMissile,makeNova,makeOrbModel,makeRivalBall,makeRivalOrb,makeShell,makeSight,makeTracer,makeTrail,modelTransform,mountChunk,novaView,partAttached,partPoint,placeFx,poseEnemy,relaunch,removeBeamFx,removeLaserFx,removeModel,scaleFx,shakeCell,showSight,socketPoint,socketWorld,spinRing,splat,syncGib,updTrails,worldPos};
