@@ -1,9 +1,9 @@
 import {camera,sun} from '../core/renderer.js';
 import {P,gs} from '../core/state.js';
 import {Q4,V3,YAX,_v,orient} from '../core/util.js';
-import {co,cp,hero} from '../hero/model.js';
 import {THREE} from '../lib/three.js';
 import {postU} from '../render/look.js';
+import {co,cp,hero} from '../views/hero.js';
 // ---------- title screen: the hero hovers in space, gazing at the planet
 gs.menuK=1;const ORIG=new V3(),_mo=new THREE.PerspectiveCamera(),MENU={dist:560,off:128,yaw:0,hx:3.1,hy:-2.1,hz:9,cu:new V3(0,1,0),hf:new V3(),rt:new V3(),ax:.38,az:-.35,tw:1.62,ae:1.75,lx:.16,ly:.64,lz:-.4,turn:1.9};
 function menuView(){const D=new V3(.42,.6,.68).normalize().applyAxisAngle(YAX,MENU.yaw+gs.T*.012),toP=D.clone().negate(),right=new V3().crossVectors(toP,YAX).normalize(),cu=new V3().crossVectors(right,toP).normalize();

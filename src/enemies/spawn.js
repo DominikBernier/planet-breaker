@@ -7,8 +7,6 @@ import {THREE} from '../lib/three.js';
 import {toast,updateObj} from '../ui/hud.js';
 import {idx,solidAt,toWorld} from '../world/buildings.js';
 import {GR,terrCand,terrainMeshes} from '../world/terrain.js';
-
-
 // ---------- spawning: soldier squads, rooftop snipers, the Rival
 function spawnPoint(dmin,dmax){const up=P.pos.clone().normalize();
  for(let t=0;t<30;t++){const ax=perp(up).applyAxisAngle(up,rnd(0,6.28)),d=up.clone().applyAxisAngle(ax,rnd(dmin,dmax)/R);

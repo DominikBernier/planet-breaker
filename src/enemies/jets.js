@@ -1,31 +1,23 @@
 import {AC,AU,sfx} from '../audio/sound.js';
 import {R,SPH,fxMat,mat} from '../core/constants.js';
-import {TOON,camera} from '../core/renderer.js';
+import {camera} from '../core/renderer.js';
 import {P,gs} from '../core/state.js';
 import {Q4,V3,_m,clamp,damp,perp,pick,rnd,rndDir} from '../core/util.js';
 import {damageArea,spawnEnemy} from './enemies.js';
 import {chunk,dust} from '../fx/debris.js';
 import {fxRing,fxSphere} from '../fx/effects.js';
-import {FBOX,FCONE,FCYL6,FICO,FWEDGE,inkHulls,rigPart,sparkV} from '../hero/model.js';
 import {FIRE,hurt} from '../hero/player.js';
 import {THREE} from '../lib/three.js';
 import {maybeHeal} from '../powers/items.js';
 import {impactFrame,sparks} from '../render/look.js';
+import {sparkV} from '../views/hero.js';
+import {JETPTS} from '../views/jet.js';
+import {FCYL6} from '../views/parts.js';
 import {carveAll} from '../world/buildings.js';
 import {carvePieces,makeFragPiece,pieceShatter} from '../world/pieces.js';
 import {knockProps} from '../world/props.js';
 import {GR} from '../world/terrain.js';
 import {crater} from '../world/water.js';
-function makeJetModel(){const root=new THREE.Group(),body=TOON({color:0x56607a}),dark=mat(0x2a3040),red=mat(0xff5a3c),part=rigPart(root),gl=new THREE.MeshBasicMaterial({color:0x9ff7ff});
- const f=new THREE.Group();root.add(f);
- part(FCYL6,body,.9,4.4,.9,0,0,0,f,Math.PI/2,0,0);part(FCONE,body,.9,1.8,.9,0,0,-3.1,f,-Math.PI/2,0,0);part(FCYL6,dark,.75,.5,.75,0,0,2.4,f,Math.PI/2,0,0);
- part(FICO,gl,.38,.3,.9,0,.42,-1.3,f);
- for(const sx of[-1,1]){part(FWEDGE,body,3.2,.12,2.2,sx*1.9,0,.5,f,0,0,0).rotation.set(0,sx*.35,0);part(FBOX,red,.6,.13,1.4,sx*3.2,0,.9,f,0,sx*.35,0,1);part(FBOX,body,1.4,.1,.9,sx*.9,0,2.1,f)}
- part(FBOX,body,.12,1.3,1.1,0,.7,2,f,-.35,0,0);part(FBOX,red,.14,.4,.5,0,1.1,2.2,f,-.35,0,0,1);
- const flame=new THREE.Mesh(new THREE.ConeGeometry(.35,1.6,8),fxMat(0xffa040,.8));flame.rotation.x=Math.PI/2;flame.position.z=3.4;f.add(flame);
- for(const sx of[-1,1]){const nl=new THREE.Mesh(SPH,fxMat(sx<0?0xff4a4a:0x5aff8a,.95));nl.scale.setScalar(.32);nl.position.set(sx*3.75,0,1.1);f.add(nl)}
- inkHulls(root,0x120a18,1.08);root.scale.setScalar(1.8);const dum=()=>new THREE.Object3D(),hips=new THREE.Group(),torso=new THREE.Group();root.add(hips);hips.add(torso);
- return{root,hips,torso,legs:[{th:dum(),kn:dum()},{th:dum(),kn:dum()}],muzzles:[dum()],armorM:body,flame}}
 function spawnJet(){const pu=P.pos.clone().normalize(),ax=perp(pu).applyAxisAngle(pu,rnd(0,6.28)),u=pu.clone().applyAxisAngle(ax,rnd(1.6,2.4)),p=u.multiplyScalar(R+rnd(70,90));
  const e=spawnEnemy('jet',p);e.dir=perp(p.clone().normalize());e.js='return';e.jt=rnd(4,7);e.spd=62;e.bank=0;e.mis=0;return e}
 function updJet(e,dt){const up=e.pos.clone().normalize(),m=e.m,alt=e.pos.length()-R,pu=P.pos.clone().normalize(),chest=P.pos.clone().addScaledVector(pu,1.1),to=chest.clone().sub(e.pos),dist=to.length();
@@ -85,7 +77,6 @@ gs.JETW=0;gs.MISW=0;gs.jetT=70;
 function fireBlast(p,k,air){const up=p.clone().normalize();fxSphere(p,6*k,0xff7a2e,.55,.6);fxSphere(p,3.5*k,0xffd166,.35,.75);fxSphere(p.clone().addScaledVector(up,1.5*k),4.5*k,0xff5a1f,.7,.45);
  for(let i=0;i<Math.round(26*k);i++)sparkV(p.clone().add(rndDir().multiplyScalar(rnd(0,3*k))),rndDir().multiplyScalar(rnd(4,12)*k).addScaledVector(up,rnd(4,10)),pick([0xff7a2e,0xffd166,0xff5a1f,0xffa040]),rnd(.4,.8));
  if(!air){dust(p,4*k,6,0x3a3236);dust(p.clone().addScaledVector(up,2*k),3*k,4,0x4a4246)}sfx('boom',p)}
-const JETPTS=(()=>{const a=[],c=[],B=0x56607a,Rd=0xff5a3c;const add=(x,y,z,col)=>{a.push(new V3(x,y,z));c.push(col)};for(let z=-6;z<=5;z++)for(let y=0;y<=1;y++)add(0,y,z,z<-4?0x6a7490:B);add(0,2,-3,0x9ff7ff);add(0,2,-2,0x9ff7ff);for(let x=1;x<=6;x++)for(let z=-1;z<=3-Math.floor(x/2);z++){add(x,0,z,x===6?Rd:B);add(-x,0,z,x===6?Rd:B)}for(let y=2;y<=4;y++)for(let z=4;z<=5;z++)add(0,y,z,y===4?Rd:B);for(const x of[1,2,-1,-2])add(x,0,5,B);return{a,c}})();
 // a destroyed jet: mid-air fireball, the airframe breaks up around where it was hit (small bits near the hit,
 // bigger sections further away), and every burning section that reaches the ground explodes and leaves a crater
 function jetShatter(e,dir,hitP){if(e.dead)return;e.dead=true;gs.world.remove(e.m.root);const p=e.pos.clone(),q=e.m.root.quaternion.clone(),inv=q.clone().invert(),up=p.clone().normalize();
@@ -113,4 +104,4 @@ function fireMissile(e){const fw=e.dir.clone(),up=e.pos.clone().normalize(),sd=n
 function missileBlast(p){const up=p.clone().normalize();carveAll(p,2.4,.6,null,1.4);carvePieces(p,2.6,3);knockProps(p,6,20);const ch=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.1),d=ch.distanceTo(p);
  if(d<6){hurt(Math.round(20*(1-d/6))+6);const aw=ch.clone().sub(p).normalize();P.vel.addScaledVector(aw,18);P.knockT=Math.max(P.knockT,.3)}
  fxSphere(p,3.2,0xff8a3c,.35,.55);sparks(p,40,18,[0xffd166,0xff8a3c]);dust(p,3,3,0x6a6058);impactFrame(p,p.distanceTo(P.pos)<25?1:0);gs.shake=Math.max(gs.shake,clamp(1-p.distanceTo(P.pos)/60,0,1)*.5);sfx('boom',p,.8)}
-export {TRAILS,fireBlast,jetCrash,jetShatter,makeJetModel,missileBlast,spawnJet,updJet,updJetAudio,updTrails};
+export {TRAILS,fireBlast,jetCrash,jetShatter,missileBlast,spawnJet,updJet,updJetAudio,updTrails};

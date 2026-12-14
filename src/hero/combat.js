@@ -7,15 +7,13 @@ import {jetShatter} from '../enemies/jets.js';
 import {rivalKnock} from '../enemies/rival.js';
 import {burst,chunk,dust} from '../fx/debris.js';
 import {fxBeam,fxRing,fxSphere} from '../fx/effects.js';
-import {camDir,punchDmg,punchPoint,punchRad} from './model.js';
 import {impactFrame,sparks,starFlash} from '../render/look.js';
+import {camDir,punchDmg,punchPoint,punchRad} from '../views/hero.js';
 import {carveAll} from '../world/buildings.js';
 import {launchCar} from '../world/cars.js';
 import {carvePieces} from '../world/pieces.js';
 import {knockProps} from '../world/props.js';
 import {splash,waterDepth} from '../world/water.js';
-
-
 // ---------- melee: the punch combo (jab, charged smash) ends in a strike, with a lunge toward the target
 // quick punches chain into a 4-hit combo: jab, cross, uppercut, then a heavy lunging finisher
 function punch(hc){ // hc 0 = quick jab, >0 = charged smash (0..1)
