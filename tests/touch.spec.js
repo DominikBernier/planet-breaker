@@ -12,8 +12,10 @@ test('touch controls boot and work without errors', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('body')).toHaveClass(/touch/);
   await page.locator('#ovB').tap();
-  // fast-forward the intro flight (software rendering is too slow to sit through it in real time)
-  await page.evaluate(() => { const pb = window.__pb; pb.freeze(true); for (let i = 0; i < 3000 && pb.P.intro; i++) pb.step(1 / 60); pb.freeze(false); });
+  // fast-forward the intro flight (software rendering is too slow to sit through it in real time), then keep the
+  // simulation frozen while the buttons are tested: in a random world an enemy hit or the Rival arriving could
+  // knock the hero down in the meantime, and the jump handler ignores input while the hero is down or grabbing
+  await page.evaluate(() => { const pb = window.__pb; pb.freeze(true); for (let i = 0; i < 3000 && pb.P.intro; i++) pb.step(1 / 60); });
   expect(await page.evaluate(() => !!window.__pb.P.intro)).toBe(false);
   await page.waitForTimeout(500);
 
@@ -21,16 +23,16 @@ test('touch controls boot and work without errors', async ({ page }) => {
   await page.evaluate(() => { window.__pb.P.spaceT = 9; });
   await page.locator('#touch [data-a=jump]').tap();
   await page.waitForTimeout(100);
-  const j = await page.evaluate(() => ({ spaceT: window.__pb.P.spaceT, jumps: window.__pb.P.jumps }));
-  expect(j.spaceT, 'jump button presses jump').toBeLessThan(1);
+  const j = await page.evaluate(() => { const pb = window.__pb; return { spaceT: pb.P.spaceT, jumps: pb.P.jumps, rag: pb.P.rag, grab: !!pb.gs.grab, state: pb.gs.state }; });
+  expect(j.spaceT, 'jump button presses jump ' + JSON.stringify(j)).toBeLessThan(1);
   expect(j.jumps, 'hero jumped').toBeGreaterThan(0);
 
   // punch: the combo timer resets when a punch is thrown
-  await page.waitForTimeout(1200);
   await page.evaluate(() => { window.__pb.P.punchT = 9; });
   await page.locator('#touch [data-a=punch]').tap();
   await page.waitForTimeout(100);
   expect(await page.evaluate(() => window.__pb.P.punchT), 'punch button punches').toBeLessThan(1);
+  await page.evaluate(() => window.__pb.freeze(false));
 
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'test-results/touch-end.png' });

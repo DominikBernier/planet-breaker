@@ -27,12 +27,12 @@ function ragdollEnemy(e,dir,at,quiet){const up=e.pos.clone().normalize(),rv=e.ty
  if(rv)toast('Launched!','')}
 function ragShock(p,big){const up=p.clone().normalize();fxRing(p.clone().addScaledVector(up,.3),up,big?10:7,0xffffff,.45,.6);fxSphere(p,big?4:2.6,0xffb36b,.3,.5);sparks(p,big?40:24,16);dust(p,big?4:2.6,3);knockProps(p,big?9:6,20);
  for(const o of gs.enemies)if(!o.ko&&!o.thrown&&!o.held&&o.type!=='rival'&&capDist(o,p)<(big?7:5))damageEnemy(o,150,o.pos.clone().sub(p).normalize());
- for(const c of gs.cars)if(!c.dead&&!c.fly&&c.g.position.distanceTo(p)<(big?8:5))launchCar(c,c.g.position.clone().sub(p).normalize());sfx('boom',p,.7)}
+ for(const c of gs.cars)if(!c.dead&&!c.fly&&c.pos.distanceTo(p)<(big?8:5))launchCar(c,c.pos.clone().sub(p).normalize());sfx('boom',p,.7)}
 function updRags(dt){for(const e of gs.rags){const g=e.rg,m=e.m,s=e.d.s,rv=e.type==='rival',tk=e.type==='tank';g.t+=dt;g.free+=dt;let up=e.pos.clone().normalize();
   g.vel.addScaledVector(up,-(G+62)*dt);if(!g.skid)g.ang+=dt*(7+g.vel.length()*.08);
   e.pos.addScaledVector(g.vel,dt);up=e.pos.clone().normalize();const sp=g.vel.length(),d=g.vel.clone().divideScalar(sp||1),c=e.pos.clone().addScaledVector(up,s*.9);
   const n=carveAll(c,rv?3.4:tk?2.6:1.5,.7,d,1.5)+carvePieces(c,rv?3.6:tk?2.8:1.8,2);knockProps(c,rv?6:3.5,20,d);
-  for(const k of gs.cars)if(!k.dead&&!k.fly&&!k.held&&k.g.position.distanceTo(c)<(rv?4:2.5))launchCar(k,d);
+  for(const k of gs.cars)if(!k.dead&&!k.fly&&!k.held&&k.pos.distanceTo(c)<(rv?4:2.5))launchCar(k,d);
   for(const o of gs.enemies)if(o!==e&&!o.ko&&!o.thrown&&!o.held&&o.type!=='rival'&&capDist(o,c)<(rv?3:1.6))damageEnemy(o,200,d);
   if(n){g.vel.multiplyScalar(Math.exp(-1.6*dt));if(g.free>.18){g.vel.multiplyScalar(.8);if(rv)impactFrame(c,1);gs.hitstop=Math.max(gs.hitstop,rv?.07:.04);starFlash(c,rv?7:4,0xffffff,.15);sparks(c,rv?34:16,18,null,d);dust(c,rv?3:2,2);if(rv)gs.shake=Math.max(gs.shake,.5);sfx('hit',c,.9);if(rv){e.hp-=100;e.flash=.15}if(g.shock)ragShock(c,tk)}g.free=0}
   const gr=GR(e.pos);if(e.pos.length()<=gr){e.pos.setLength(gr);const vr=g.vel.dot(up);if(vr<0)g.vel.addScaledVector(up,-vr);

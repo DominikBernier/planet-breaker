@@ -42,19 +42,19 @@ function updRival(e,dt){
  else if(e.st==='ram'){e.vel.copy(e.ramDir).multiplyScalar(60);e.pos.addScaledVector(e.vel,dt);face=e.ramDir.clone().addScaledVector(up,-e.ramDir.dot(up));
   const c=e.pos.clone().addScaledVector(up,1.2*s);const n=carveAll(c,3.6,.6,e.ramDir,1.5);knockProps(c,5,20,e.ramDir);
   if(n&&e.icd<=0){e.icd=.15;sparks(c,20,16,null,e.ramDir);dust(c,2.5,2);gs.shake=Math.max(gs.shake,clamp(1-dist/60,0,1)*.3);sfx('hit',c,.7)}e.icd-=dt;
-  for(const k of gs.cars)if(!k.dead&&!k.fly&&!k.held&&k.g.position.distanceTo(c)<4)launchCar(k,e.ramDir);
+  for(const k of gs.cars)if(!k.dead&&!k.fly&&!k.held&&k.pos.distanceTo(c)<4)launchCar(k,e.ramDir);
   if(c.distanceTo(chest)<3.4&&!e.hitP){e.hitP=1;hurt(22);knockPlayer(e.ramDir.clone().multiplyScalar(52).addScaledVector(pu,12),.75);impactFrame(chest,1);gs.hitstop=.1;starFlash(chest,5,0xff3355,.2)}
   if(e.t>1.1){e.st='recover';e.t=0;e.hitP=0}}
  else if(e.st==='recover'){e.vel.multiplyScalar(Math.exp(-3*dt));e.pos.addScaledVector(e.vel,dt);if(e.t>.7){e.st='hover';e.t=0}}
  else if(e.st==='charge'){e.vel.multiplyScalar(Math.exp(-4*dt));e.pos.addScaledVector(e.vel,dt);const CT=2.4,q=Math.min(1,e.t/CT),sz=.5+4*q;
-  {const fd0=face.clone().normalize();e.ball.position.copy(e.pos).addScaledVector(up,1.55*s).addScaledVector(fd0,.75*s+sz*.95)}e.ball.scale.setScalar(sz*(1+.08*Math.sin(gs.T*30)));e.ball.children[0].rotation.z+=dt*(2+6*q);
+  {const fd0=face.clone().normalize();e.ballPos=(e.ballPos||new V3()).copy(e.pos).addScaledVector(up,1.55*s).addScaledVector(fd0,.75*s+sz*.95);e.ball.position.copy(e.ballPos)}e.ball.scale.setScalar(sz*(1+.08*Math.sin(gs.T*30)));e.ball.children[0].rotation.z+=dt*(2+6*q);
   gs.atmo=Math.max(gs.atmo,q);rumble(.05+.18*q);
   // energy pulled in from far around him, crackling lightning on the ball
-  const bp=e.ball.position;atmoTarget.setRGB(.85,.1,.45);converge(bp,3+Math.round(q*8),12,34,BALLC,.12+q*.075);for(let i=0;i<3+q*6;i++){const src=bp.clone().add(rndDir().multiplyScalar(rnd(10,22)));sparkV(src,bp.clone().sub(src).multiplyScalar(rnd(1.8,2.4)),pick(BALLC),.45)}
+  const bp=e.ballPos;atmoTarget.setRGB(.85,.1,.45);converge(bp,3+Math.round(q*8),12,34,BALLC,.12+q*.075);for(let i=0;i<3+q*6;i++){const src=bp.clone().add(rndDir().multiplyScalar(rnd(10,22)));sparkV(src,bp.clone().sub(src).multiplyScalar(rnd(1.8,2.4)),pick(BALLC),.45)}
   if(Math.random()<.35+q*.5)fxBeam(bp,bp.clone().add(rndDir().multiplyScalar(sz*rnd(1.2,2.2))),pick([0xffffff,0xff9be8]),.08+.06*q,.07,.95);
   if(Math.random()<.08)dust(bp.clone().add(rndDir().multiplyScalar(sz*2.5)),2,1,0xd8a8e8);
   if(e.t>CT){e.st='hover';e.t=0;const lead=chest.clone().addScaledVector(P.vel,.3),v=lead.sub(bp).normalize().multiplyScalar(64);gs.world.remove(e.ball);
-   const g=e.ball;g.position.copy(bp);gs.world.add(g);gs.projs.push({m:g,v,life:6,kind:'e',dmg:TUNE.enemyDmg.rivalBall,t:0});e.ball=null;sfx('whoosh',bp);sfx('heavy',bp,.5);fxRing(bp,v.clone().normalize(),sz*2.2,0xff9be8,.3,.8)}}
+   const g=e.ball;g.position.copy(bp);gs.world.add(g);gs.projs.push({pos:bp,m:g,v,life:6,kind:'e',dmg:TUNE.enemyDmg.rivalBall,t:0});e.ball=null;e.ballPos=null;sfx('whoosh',bp);sfx('heavy',bp,.5);fxRing(bp,v.clone().normalize(),sz*2.2,0xff9be8,.3,.8)}}
  else if(e.st==='knock'){e.vel.addScaledVector(up,-36*dt).multiplyScalar(Math.exp(-1.1*dt));e.pos.addScaledVector(e.vel,dt);e.icd-=dt;const kd=e.vel.clone().normalize(),c=e.pos.clone().addScaledVector(up,1.2*s);
   const n=carveAll(c,3.2,.7,kd,1.5)+carvePieces(c,3.4,2);knockProps(c,6,20,kd);
   if(n&&e.icd<=0){e.icd=.25;e.hp-=55;e.flash=.15;e.vel.multiplyScalar(.85);impactFrame(c,0);starFlash(c,6,0xffffff,.14);sparks(c,28,16,null,kd);dust(c,3,2);gs.shake=Math.max(gs.shake,.4);gs.hitstop=Math.max(gs.hitstop,.05);sfx('hit',c)}
@@ -128,7 +128,7 @@ function updNovas(dt){
   nv.core.material.opacity=fade;nv.mid.material.opacity=.75*fade;nv.glow.material.opacity=.45*fade*(1+.2*Math.sin(nv.t*40));
   nv.cd-=dt;if(nv.cd<=0&&r>nv.lastR+.8&&nv.t<1.3){nv.cd=.05;carveAll(nv.p,r*.8,.25,null,1.8);carvePieces(nv.p,r*.8,10);knockProps(nv.p,r*1.15,26);nv.lastR=r;
    for(const e of gs.enemies)if(!nv.hitE.has(e)&&!e.ko&&!e.held&&!e.thrown&&(e.type!=='rival'||nv.own)&&capDist(e,nv.p)<r){nv.hitE.add(e);const ad=e.pos.clone().sub(nv.p);if(ad.lengthSq()<.01)ad.copy(rndDir());ad.normalize();if(nv.own){if(e.type==='rival'){e.hp-=Math.round(260*nv.ks);e.flash=.2;if(e.hp<=0)bossDie(e);else if(e.st==='dazed')ragdollEnemy(e,ad,e.pos.clone());else rivalKnock(e,ad,e.pos.clone(),1.5,true)}else{ragdollEnemy(e,ad,e.pos.clone(),true);if(e.rg)e.rg.shock=1}}else damageEnemy(e,e.type==='rival'?Math.round(260*nv.ks):200,ad)}
-   for(const c of gs.cars)if(!c.dead&&!c.fly&&c.g.position.distanceTo(nv.p)<r)explodeCar(c);
+   for(const c of gs.cars)if(!c.dead&&!c.fly&&c.pos.distanceTo(nv.p)<r)explodeCar(c);
    const hd=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2);if(!nv.own&&!nv.hitP&&hd.distanceTo(nv.p)<r+1){nv.hitP=true;hurt(Math.round(18+20*(1-k)));const pu=P.pos.clone().normalize(),aw=hd.clone().sub(nv.p);aw.addScaledVector(pu,-aw.dot(pu));if(aw.lengthSq()<.01)aw.copy(P.fwd);ragdoll(aw.normalize().multiplyScalar(88).addScaledVector(pu,26))}
    if(Math.random()<.7)sparks(nv.p.clone().add(rndDir().multiplyScalar(r)),6,14,nv.sp||[0xff4fd0,0xffffff])}
   if(nv.t<1.25)rumble((.35*(1-k)+.15)*Math.min(1,nv.ks*1.3));

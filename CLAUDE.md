@@ -2,6 +2,10 @@
 
 Read HANDOFF.md for the code layout, conventions and test hooks.
 
+## Architecture rules
+- Keep game logic and state separate from rendering. Logic modules shouldn't depend on three.js objects.
+- Don't add multiplayer infrastructure.
+
 ## Browser & Playwright Testing Rules
 - Always run Playwright in **headless mode** (`headless: true`). Never launch a visible/headed browser window unless explicitly asked.
 - Never trigger `requestPointerLock()`, click the game canvas to capture the mouse, or simulate fullscreen during automated Playwright tests.

@@ -1,6 +1,6 @@
 import {sfx} from '../audio/sound.js';
 import {P,gs} from '../core/state.js';
-import {Q4,V3,damp,orient,pick,rnd,rndDir} from '../core/util.js';
+import {Q4,V3,pick,rnd,rndDir} from '../core/util.js';
 import {burst,chunk,dust} from '../fx/debris.js';
 import {fxRing} from '../fx/effects.js';
 import {cancelGrab,dropHeld} from './grab.js';
@@ -8,7 +8,6 @@ import {hurt} from './player.js';
 import {abCancel,abRelease} from '../powers/specials.js';
 import {impactFrame,sparks,starFlash} from '../render/look.js';
 import {toast} from '../ui/hud.js';
-import {hero} from '../views/hero.js';
 import {carveAll} from '../world/buildings.js';
 import {launchCar} from '../world/cars.js';
 import {carvePieces} from '../world/pieces.js';
@@ -30,7 +29,7 @@ function updRag(dt){P.ragT+=dt;P.ragFree+=dt;const up=P.pos.clone().normalize(),
   fxRing(P.pos.clone().addScaledVector(up,.1),up,2.5,0xffffff,.3,.4);dust(P.pos.clone(),2,2)}}
 function ragSmash(up,dt){const sp=P.vel.length();if(sp<1)return;const d=P.vel.clone().divideScalar(sp),c=P.pos.clone().addScaledVector(up,P.ragSkid?.6:1.1).addScaledVector(d,.9);
  const n=carveAll(c,2.7,.7,d,1.5)+carvePieces(c,2.9,2);knockProps(c,5.5,22,d);
- for(const k of gs.cars)if(!k.dead&&!k.fly&&!k.held&&k.g.position.distanceTo(c)<3.5)launchCar(k,d);
+ for(const k of gs.cars)if(!k.dead&&!k.fly&&!k.held&&k.pos.distanceTo(c)<3.5)launchCar(k,d);
  if(n){P.vel.multiplyScalar(Math.exp(-1.6*dt));
   if(P.ragFree>.18){ // just hit a building: slow down a bit, impact frame
    P.vel.multiplyScalar(.8);hurt(5);impactFrame(c,1);gs.hitstop=Math.max(gs.hitstop,.06);starFlash(c,6,0xffffff,.16);sparks(c,30,20,null,d);dust(c,3,3);gs.shake=Math.max(gs.shake,.5);sfx('hit',null,1);sfx('rip',c,.6)}
@@ -51,6 +50,4 @@ function ragDrag(up,dt){const tanV=P.vel.clone().addScaledVector(up,-P.vel.dot(u
  if(Math.random()<.5)sparks(c.clone().addScaledVector(up,.3),3,8,[0xffffff,0xffd9a8]);
  gs.shake=Math.max(gs.shake,.15+Math.min(.25,sp*.006));if(Math.random()<.08)sfx('rumble',null,.5);
  if(P.ragD>3.6&&sp>8){P.ragD=0;crater(c,2.6,1.3);knockProps(c,5,12)}}
-function ragPose(up,dt){if(P.ragSkid){orient(hero.root,up,P.ragDir.clone().addScaledVector(up,-P.ragDir.dot(up)).normalize());P.ragA=damp(P.ragA,-1.45,10,dt);hero.root.rotateX(P.ragA+Math.sin(gs.T*25)*.04);hero.root.position.addScaledVector(up,.32);return}
- hero.root.quaternion.multiply(_qr.setFromAxisAngle(P.ragAx,P.ragA));const c=_rgY.set(0,1,0).applyQuaternion(hero.root.quaternion);hero.root.position.addScaledVector(up,1).addScaledVector(c,-1)}
-export {_qr,_rgY,ragGround,ragPose,ragSmash,ragdoll,updRag};
+export {_qr,_rgY,ragGround,ragSmash,ragdoll,updRag};

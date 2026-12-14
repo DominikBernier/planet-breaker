@@ -35,7 +35,7 @@ function strike(hc,c){if(gs.state!=='play')return;const fin=c===3,hk=fin?.55:hc;
  const cells=carveAll(pp,rad,hc?.9:.75,dir,1+hc)+carvePieces(pp,rad+.3,2+hc*3);if(cells)hit++;knockProps(pp,rad+1.2+hc*2,14+hc*12,dir);
  const sup=hc>0&&!fin&&P.dashT>0;
  for(const e of gs.enemies)if(!e.ko&&!e.held&&!e.thrown&&capDist(e,pp)<rad+(sup?1.2:0)){if(e.type==='jet')e.lastHit=pp.clone();if(fin&&e.type!=='rival'&&e.type!=='boss'&&e.type!=='jet'&&e.hp>dmg){e.hp-=dmg*.5;ragdollEnemy(e,dir.clone().addScaledVector(up,.35).normalize(),pp,true);hit++;continue}if(hc>0&&!fin&&e.type==='jet'){jetShatter(e,(sup?P.dashDir.clone().lerp(dir,.5):dir.clone()).normalize(),pp)}else if(sup&&(e.type!=='rival'||e.st==='dazed')){ragdollEnemy(e,P.dashDir.clone().lerp(dir,.5).normalize(),pp,true)}else{damageEnemy(e,dmg,dir,pp);if(sup&&e.type==='rival'&&!e.dead)rivalKnock(e,P.dashDir.clone().lerp(dir,.5).normalize(),pp)}hit++}
- for(const c of gs.cars)if(!c.dead&&c.g.position.distanceTo(pp)<rad+1.4){launchCar(c,dir);hit++}
+ for(const c of gs.cars)if(!c.dead&&c.pos.distanceTo(pp)<rad+1.4){launchCar(c,dir);hit++}
  const sh=P.pos.clone().addScaledVector(up,1.85).addScaledVector(new V3().crossVectors(P.fwd,up).normalize(),P.side?.55:-.55);
  fxBeam(sh,pp,0xffffff,.22+.2*hc,.12,.35);fxSphere(pp,rad,hit?0xffa05a:0xffd9b0,.16+.1*hc,hit?.32:.14);
  if(hc||items.core)fxRing(pp,up,rad*1.5,0xff8f3f,.35,.7);if(fin){fxRing(pp,dir,rad*2.2,0xffb36b,.3,.55);ragShock(pp,false)}if(c===2&&hit)fxRing(pp,dir,rad*1.2,0xffd166,.2,.4);

@@ -27,7 +27,7 @@ import {crater,splash,waterDepth} from '../world/water.js';
 gs.HOLD=null;gs.grab=null;gs.thrown=[];function grabProbe(){const up=P.pos.clone().normalize(),dir=camDir(),chest=P.pos.clone().addScaledVector(up,1.35),pp=chest.clone().addScaledVector(dir,2.6);
  let best=null,bd=2.8;for(const e of gs.enemies){if(e.ko||e.held||e.thrown||e.type==='boss'||(e.type==='rival'&&e.st!=='dazed'))continue;const er=e.type==='rival'?4.2:e.type==='jet'?5.5:2.8;if(capDist(e,pp)>er)continue;const d=capDist(e,pp);if(d<bd||e.type==='rival'){bd=d;best=e}}
  if(best)return{k:'enemy',e:best};
- for(const c of gs.cars)if(!c.dead&&!c.fly&&!c.held&&c.g.position.distanceTo(pp)<3.4)return{k:'car',c};
+ for(const c of gs.cars)if(!c.dead&&!c.fly&&!c.held&&c.pos.distanceTo(pp)<3.4)return{k:'car',c};
  for(let t=1.2;t<=8;t+=.4){const q=chest.clone().addScaledVector(dir,t);if(solidAt(q))return{k:'bld',p:q};const gq=GR(q);if(q.length()<gq+.15)return{k:'ground',p:q.setLength(gq)}}
  return null}
 // cracks that spread from the grab point while you strain
@@ -73,8 +73,8 @@ function updGrab(dt){if(!gs.grab){P.gcharge=0;return}const g=gs.grab,up=P.pos.cl
  g.t+=dt;P.gcharge=clamp(g.t/GT[g.k],0,1);
  if(g.k==='tank'||g.k==='car'){const o=g.k==='tank'?g.e:g.c;
   if((g.k==='tank'&&(o.dead||o.ko))||(g.k==='car'&&o.dead)){cancelGrab();return}
-  g.p=(g.k==='tank'?o.pos.clone().addScaledVector(o.pos.clone().normalize(),1.6):o.g.position.clone().addScaledVector(up,.7));
-  const obj=g.k==='tank'?o.m.root:o.g;obj.position.copy(g.k==='tank'?o.pos:obj.position).add(rndDir().multiplyScalar(.06+.1*P.gcharge));
+  g.p=(g.k==='tank'?o.pos.clone().addScaledVector(o.pos.clone().normalize(),1.6):o.pos.clone().addScaledVector(up,.7));
+  const obj=g.k==='tank'?o.m.root:o.view.root;obj.position.copy(g.k==='tank'?o.pos:obj.position).add(rndDir().multiplyScalar(.06+.1*P.gcharge));
   const st=Math.floor(P.gcharge*3);if(st>g.stage){g.stage=st;sparks(g.p,10,8);dust(g.p.clone().setLength(R+.3),1.5,1);gs.shake=Math.max(gs.shake,.12);P.jolt=.12;sfx('hit',null,.4)}
   if(P.gcharge>=1){const k=g.k;gs.grab=null;P.gcharge=0;o.grabbed=false;pickUp(k==='tank'?{k:'enemy',e:o}:{k:'car',c:o});gs.HOLD.anim=0;gs.HOLD.start=obj.position.clone();gs.HOLD.s0=1;impactFrame(g.p,0)}
   return}
@@ -92,7 +92,7 @@ function updGrab(dt){if(!gs.grab){P.gcharge=0;return}const g=gs.grab,up=P.pos.cl
 function pickUp(g){const up=P.pos.clone().normalize();P.throwT=9;
  if(g.k==='enemy'){const e=g.e;e.held=true;e.vel.set(0,0,0);if(e.laser){gs.world.remove(e.laser);e.laser=null}if(e.b){e.b.sniper=null;e.b=null}
   if(e.type!=='rival')unflash(e);const tank=e.type==='tank'||e.type==='armor'||e.type==='jet';gs.HOLD={kind:'enemy',e,obj:e.m.root,lift:e.type==='jet'?4.6:tank?3.6:2.9,impactR:e.type==='jet'?6:tank?5:2.4,dmg:tank?160:50,col:e.d.armor}}
- else{const c=g.c;c.held=true;gs.HOLD={kind:'car',c,obj:c.g,lift:3.1,impactR:4,dmg:90,col:c.col}}
+ else{const c=g.c;c.held=true;gs.HOLD={kind:'car',c,obj:c.view.root,lift:3.1,impactR:4,dmg:90,col:c.col}}
  sparks(gs.HOLD.obj.position.clone(),10,8);sfx('pickup')}
 function ripChunk(p,r,pref){
  let bb=null,bl=null;for(const b of gs.buildings){if(b.mid.distanceToSquared(p)>(b.br+r)**2)continue;toLocal(b,p,_L);const l=[],hx=(b.nx-1)/2,hz=(b.nz-1)/2,[i0,i1,j0,j1,k0,k1]=cellRange(b,_L,r);
@@ -119,7 +119,7 @@ function grabRival(e){pfxOff(e);e.held=true;e.vel.set(0,0,0);e.close=0;if(e.ball
  gs.HOLD={kind:'rival',e,obj:e.m.root,impactR:5.5,dmg:180,col:0x8a1a3a,t:0,cd:0};sparks(e.pos.clone(),16,10);impactFrame(e.pos.clone(),0);sfx('hit');toast('Got him!','Smash him through buildings or slam him into the ground (dash for a bigger slam)');}
 function groundBlast(p,big,ex,eDmg){const up=p.clone().normalize(),k=big?1:0;
  crater(p,big?11:6.5,big?3.8:2.3);carveAll(p,big?8.5:5,.7,null,1.7);carvePieces(p,big?9:5.5,8);knockProps(p,big?26:15,big?32:22);
- for(const c of gs.cars)if(!c.dead&&!c.fly&&c.g.position.distanceTo(p)<(big?22:12))launchCar(c,c.g.position.clone().sub(p).normalize());
+ for(const c of gs.cars)if(!c.dead&&!c.fly&&c.pos.distanceTo(p)<(big?22:12))launchCar(c,c.pos.clone().sub(p).normalize());
  for(const o of gs.enemies)if(o!==ex&&!o.ko&&!o.thrown&&!o.held&&capDist(o,p)<(big?14:9)){if(o.type==='rival'){o.hp-=60;o.flash=.15;if(o.hp<=0)bossDie(o)}else damageEnemy(o,eDmg||TUNE.throw.blastDmg,o.pos.clone().sub(p).normalize())}
  const c=p.clone().addScaledVector(up,1.2);impactFrame(c,1);gs.hitstop=big?.18:.11;gs.shake=big?1.2:.75;starFlash(c,big?22:11,0xffffff,.28);
  fxRing(p.clone().addScaledVector(up,.3),up,big?30:16,0xffffff,big?.7:.5,.7);fxRing(p.clone().addScaledVector(up,.5),up,big?18:9,big?0xff9b5a:0xffd9b8,big?.55:.4,.6);
@@ -189,7 +189,7 @@ function throwImpact(t,p){if(waterDepth(p)>.4&&!(t.heat>.3))splash(p.clone(),cla
  const up=p.clone().normalize(),r=t.impactR,dir=t.vel.clone().normalize(),big=r>=4.5;
  if(t.kind==='rival'){const e=t.e;if(p.length()<GR(p)+.6)crater(p.clone().setLength(GR(p)),5,2);e.thrown=false;e.pos.copy(p);e.hp-=t.dmg;e.flash=.2;e.st='stun';e.t=0;e.vel.set(0,0,0);if(e.hp<=0)bossDie(e)}
  else if(t.kind==='enemy'){const e=t.e;e.dead=true;if(e.m.humanoid&&e.type!=='jet')gore(e,p.clone(),t.vel?t.vel.clone():null,2);gs.world.remove(e.m.root);if(e.type==='jet'){fireBlast(p,1.3);ragShock(p,true);crater(p.clone().setLength(GR(p)),6.5,3.2);knockProps(p,13,22)}burst(p,e.d.armor,e.type==='tank'?16:8,.5,9);if(e.type==='tank'){burst(p,0xff8a3c,10,.6,10);if(Math.random()<.4)spawnOrb(p.clone().setLength(R+1.2))}}
- else if(t.kind==='car'){t.c.thrown=false;t.c.g.position.copy(p);explodeCar(t.c)}
+ else if(t.kind==='car'){t.c.thrown=false;t.c.pos.copy(p);explodeCar(t.c)}
  else{gs.world.remove(t.obj);const shat=shatterHeld(t,p.clone().addScaledVector(dir,-1.5));const cols=t.cols||[t.col];for(let i=0;i<Math.min(shat?14:70,(t.n||20));i++)chunk(p.clone().add(rndDir().multiplyScalar(r*.4)),rndDir().multiplyScalar(rnd(4,12)).addScaledVector(up,rnd(4,10)).addScaledVector(dir,6),rnd(.3,.9),cols[i%cols.length])}
  const chunkK=t.kind==='rock'||t.kind==='bld';carveAll(p,r*(chunkK?1.15:.85),.6,dir,chunkK?2:1.6);carvePieces(p,r*(chunkK?1.25:.95),r>=4.5?6:3);
  if(chunkK&&p.length()<GR(p)+1.2){crater(p.clone().setLength(GR(p)),r*.95,r*.5);if(big){fxRing(p.clone().addScaledVector(up,.3),up,r*4,0xffffff,.55,.6);dust(p,r*1.6,6)}}if(t.kind!=='rival')damageArea(p,r*1.25,t.dmg);knockProps(p,r*2,10+r*3,dir);

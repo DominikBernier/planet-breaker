@@ -100,7 +100,7 @@ function jetCrash(pc,wp){if(pc.gone)return;const g=wp.clone().setLength(GR(wp)),
  if(pc.fire){gs.world.remove(pc.fire);pc.fire=null}pieceShatter(pc);pc.gone=true}
 function fireMissile(e){const fw=e.dir.clone(),up=e.pos.clone().normalize(),sd=new V3().crossVectors(fw,up).normalize().multiplyScalar(e.mis%2?1.6:-1.6),p=e.pos.clone().add(sd).addScaledVector(up,-.5);
  const g=new THREE.Group(),b=new THREE.Mesh(FCYL6,mat(0xe8e4f0));b.scale.set(.22,1.3,.22);b.rotation.x=Math.PI/2;const fl=new THREE.Mesh(SPH,fxMat(0xffa040,.8));fl.scale.setScalar(.35);fl.position.z=-.8;g.add(b,fl);g.position.copy(p);gs.world.add(g);
- gs.projs.push({m:g,v:fw.clone().multiplyScalar(52),life:6,kind:'missile',t:0});sfx('whoosh',p,.7)}
+ gs.projs.push({pos:g.position.clone(),m:g,v:fw.clone().multiplyScalar(52),life:6,kind:'missile',t:0});sfx('whoosh',p,.7)}
 function missileBlast(p){const up=p.clone().normalize();carveAll(p,2.4,.6,null,1.4);carvePieces(p,2.6,3);knockProps(p,6,20);const ch=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.1),d=ch.distanceTo(p);
  if(d<6){hurt(Math.round(20*(1-d/6))+6);const aw=ch.clone().sub(p).normalize();P.vel.addScaledVector(aw,18);P.knockT=Math.max(P.knockT,.3)}
  fxSphere(p,3.2,0xff8a3c,.35,.55);sparks(p,40,18,[0xffd166,0xff8a3c]);dust(p,3,3,0x6a6058);impactFrame(p,p.distanceTo(P.pos)<25?1:0);gs.shake=Math.max(gs.shake,clamp(1-p.distanceTo(P.pos)/60,0,1)*.5);sfx('boom',p,.8)}

@@ -7,8 +7,9 @@ import {splat} from '../enemies/gore.js';
 import {dust} from '../fx/debris.js';
 import {fxRing} from '../fx/effects.js';
 import {THREE} from '../lib/three.js';
+import {groundEditBegin,groundEditEnd} from '../views/ground.js';
 import {addDanger,launchCar} from './cars.js';
-import {GDX,GDY,GDZ,GR,HH,HMAP,HMASK,HW,_hn,hAt,stamp,terrCand,terrainMeshes} from './terrain.js';
+import {GDX,GDY,GDZ,GR,HH,HMAP,HMASK,HW,_hn,hAt,stamp} from './terrain.js';
 // ---------- water: a depth field on the height-map grid. it flows downhill cell to cell, rivers refill to their level,
 // so craters near water flood, blasts throw it out and it rushes back in
 const WL=-.85,WAT=new Float32Array(HW*HH),WSRC=new Uint8Array(HW*HH),WACT=new Uint8Array(HW*HH);let walist=[],wAcc=0,WT=[];const WTS=24,WNX=HW/WTS,WNY=Math.ceil(HH/WTS);
@@ -68,16 +69,8 @@ function waterBlast(n,rad){let gone=0;stamp(n,(rad*.9)/R,(i,d)=>{if(WAT[i]>0){go
  if(gone>2)splash(n.clone().setLength(R+hAt(n)),clamp(gone/60,.6,2.6))}
 
 // dig a crater into the terrain and drag the ground, roads and water down with it
-function crater(p,rad,depth){const n=p.clone().normalize(),chord=2*R*Math.sin(Math.min(1.5,(rad+6)/R)/2),c2=chord*chord,touched=[];
- const aR=(rad+6)/R*1.15;for(const m of terrainMeshes){const pa=m.geometry.attributes.position,arr=pa.array,idx=[];for(const i of terrCand(m,n,aR)){const dx=arr[i*3]-n.x*R,dy=arr[i*3+1]-n.y*R,dz=arr[i*3+2]-n.z*R;if(dx*dx+dy*dy+dz*dz<c2*1.1)idx.push(i)}
-  const off=idx.map(i=>{_v.fromBufferAttribute(pa,i);return _v.length()-R-hAt(_v)});touched.push({m,idx,off})}
- if(typeof waterBlast==='function')waterBlast(n,rad);if(typeof addDanger==='function')addDanger(p,rad+30);for(const c of gs.cars)if(!c.dead&&!c.fly&&!c.held&&!c.thrown&&c.g.position.distanceTo(p)<rad+2){const o=c.g.position.clone().sub(p);o.addScaledVector(n,-o.dot(n));launchCar(c,o.lengthSq()>.01?o.normalize():rndDir())}
+function crater(p,rad,depth){const n=p.clone().normalize(),edit=groundEditBegin(n,rad); // the ground mesh follows the height map (views/ground.js)
+ if(typeof waterBlast==='function')waterBlast(n,rad);if(typeof addDanger==='function')addDanger(p,rad+30);for(const c of gs.cars)if(!c.dead&&!c.fly&&!c.held&&!c.thrown&&c.pos.distanceTo(p)<rad+2){const o=c.pos.clone().sub(p);o.addScaledVector(n,-o.dot(n));launchCar(c,o.lengthSq()>.01?o.normalize():rndDir())}
  stamp(n,(rad+5)/R,(i,d)=>{const f=d<rad?-depth*Math.cos(d/rad*Math.PI/2)**1.5:0,rim=d>rad*.75&&d<rad+5?1.6*Math.sin((d-rad*.75)/(rad*.25+5)*Math.PI):0;HMAP[i]=Math.min(HMAP[i],0)+f+rim;HMASK[i]=4});
- for(const{m,idx,off}of touched){const pa=m.geometry.attributes.position,col=m.geometry.attributes.color,isGround=m.userData.ground;
-  idx.forEach((i,j)=>{_v.fromBufferAttribute(pa,i);const l=R+hAt(_v)+off[j];_v.setLength(l);pa.setXYZ(i,_v.x,_v.y,_v.z);
-   if(isGround&&col){const d=_v.clone().normalize().angleTo(n)*R;if(d<rad+2){const s=clamp(1-d/(rad+2),0,1)*.75;col.setXYZ(i,col.getX(i)*(1-s)+.18*s,col.getY(i)*(1-s)+.1*s,col.getZ(i)*(1-s)+.2*s)}}});
-  pa.needsUpdate=true;if(col)col.needsUpdate=true;
-  const nr=m.geometry.attributes.normal,tris=new Set(idx.map(i=>Math.floor(i/3)));const A=new V3(),B=new V3(),Cc=new V3();
-  for(const t of tris){A.fromBufferAttribute(pa,t*3);B.fromBufferAttribute(pa,t*3+1);Cc.fromBufferAttribute(pa,t*3+2);const nn=B.sub(A).cross(Cc.sub(A)).normalize();for(let q=0;q<3;q++)nr.setXYZ(t*3+q,nn.x,nn.y,nn.z)}
-  nr.needsUpdate=true}}
+ groundEditEnd(edit,n,rad)}
 export {WAT,crater,drop,initWater,splash,updDrops,updWater,wake,walist,waterDepth,waterR};

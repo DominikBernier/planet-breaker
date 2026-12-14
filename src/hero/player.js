@@ -3,7 +3,7 @@ import {G,R,SPH,fxMat} from '../core/constants.js';
 import {scene} from '../core/renderer.js';
 import {P,gs,items,keys} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
-import {$,V3,clamp,damp,orient,pick,rnd,rndDir} from '../core/util.js';
+import {$,V3,clamp,damp,pick,rnd,rndDir} from '../core/util.js';
 import {capDist} from '../enemies/enemies.js';
 import {ragdollEnemy} from '../enemies/enemy-ragdolls.js';
 import {fireBlast} from '../enemies/jets.js';
@@ -13,7 +13,7 @@ import {burst,chunk,dust} from '../fx/debris.js';
 import {fxRing,fxSphere} from '../fx/effects.js';
 import {strike} from './combat.js';
 import {bigHeld,cancelGrab,dropHeld,enemySlam,heldBlast,updGrab} from './grab.js';
-import {ragGround,ragPose,ragSmash,ragdoll,updRag} from './ragdoll.js';
+import {ragGround,ragSmash,ragdoll,updRag} from './ragdoll.js';
 import {THREE} from '../lib/three.js';
 import {abCancel} from '../powers/specials.js';
 import {impactFrame,sparks,starFlash} from '../render/look.js';
@@ -21,7 +21,7 @@ import {overlay} from '../ui/hud.js';
 import {joy} from '../ui/touch.js';
 import {FISTG,camDir,hero,runSpeed,sparkV,spawnGhost} from '../views/hero.js';
 import {carveAll,collide} from '../world/buildings.js';
-import {explodeCar,launchCar} from '../world/cars.js';
+import {carsFromMeshes,explodeCar,launchCar} from '../world/cars.js';
 import {carvePieces} from '../world/pieces.js';
 import {knockProps} from '../world/props.js';
 import {GR,hAt} from '../world/terrain.js';
@@ -42,7 +42,7 @@ function updPlayer(dt){
  P.dashT-=dt;P.dashCd-=dt;P.cd-=dt;P.punchT+=dt;P.comboT=(P.comboT||0)-dt;P.lgT=Math.max(0,(P.lgT||0)-dt);if(P.finT>0){P.finT-=dt;if(P.finT<=0){if(!P.rag&&!gs.grab)strike(0,P.finC===undefined?3:P.finC)}}P.flipT+=dt;P.heavyT+=dt;P.spaceT+=dt;P.throwT+=dt;P.impCd-=dt;
  {const was=P.ccd||0;P.ccd=Math.max(0,was-dt);if(was>0&&P.ccd<=0){hero.sockets.fistR.updateMatrixWorld(true);const fp=hero.sockets.fistR.getWorldPosition(new V3());fxSphere(fp,.9,0xffb36b,.35,.7);sparks(fp,12,5,[0xffd166,0xffb36b,0xfff1a8]);sfx('pickup',null,.35)}
   FISTG.visible=P.ccd<=0&&gs.state==='play';if(FISTG.visible)FISTG.material.opacity=.38+.18*Math.sin(gs.T*5)}if(gs.lmb&&!gs.HOLD&&P.ccd<=0){P.hold+=dt;P.charge=clamp((P.hold-TUNE.punch.chargeStart)/TUNE.punch.chargeTime,0,1)}else P.charge=0;
- updGrab(dt);P.jolt=Math.max(0,(P.jolt||0)-dt);
+ updGrab(dt);carsFromMeshes();P.jolt=Math.max(0,(P.jolt||0)-dt);
  if(gs.grab){wish.set(0,0,0);P.wish.set(0,0,0)}
  if(!P.fly&&!gs.grab&&!P.rag&&keys.Space&&!P.grounded&&P.spaceT>TUNE.move.flyDelay)startFly(up);
  if(P.dashT>0&&P.dashHeld&&P.stam>0){P.dashT=Math.max(P.dashT,.05);P.stam=Math.max(0,P.stam-dt*TUNE.dash.holdDrain);
@@ -66,8 +66,8 @@ function updPlayer(dt){
  {const inW=body>.2;if(inW&&!P.wet){const vi=-vIn;if(vi>7||P.vel.length()>18)splash(P.pos.clone(),clamp(Math.max(vi,P.vel.length()*.5)/18,.4,2.2))}P.wet=inW;
   P.wade=1-.45*clamp(wDp/1.6,0,1)*(inW?1:0);P.swim=inW&&wDp>1.6&&!P.fly;
   const sp=P.vel.length();if(wR&&P.pos.length()<wR+3.5&&sp>(P.fly?16:3)){P.wkT=(P.wkT||0)-dt;if(P.wkT<=0){P.wkT=P.fly?.03:.09;wake(P.pos.clone(),P.vel.clone(),clamp(sp/22,.4,2))}}}
- const gR=Math.max(GR(P.pos),wR&&!P.fly&&!P.rag?wR-1.35:0);if(P.pos.length()<gR){P.pos.setLength(gR);const v=P.vel.dot(up);if(v<0)P.vel.addScaledVector(up,-v);P.grounded=true;if(P.heat>.35&&P.fly){const k=P.heat;P.heat=0;P.wasSpace=false;FIRE.visible=false;meteorStrike(P.pos.clone(),k,false);P.vel.copy(up).multiplyScalar(10);P.dashT=0;P.dashHeld=false;land(up);hero.root.position.copy(P.pos);return}
- if(dashing&&gs.HOLD&&gs.HOLD.kind==='enemy'&&P.dashDir.dot(up)<-.15){enemySlam(P.pos.clone());hero.root.position.copy(P.pos);return}if(dashing&&bigHeld()&&P.dashDir.dot(up)<-.15){heldBlast(P.pos.clone(),true);P.vel.copy(up).multiplyScalar(8);if(P.fly)land(up);hero.root.position.copy(P.pos);return}if(P.fly&&!keys.Space&&!dashing&&P.flyT>.3)land(up)}
+ const gR=Math.max(GR(P.pos),wR&&!P.fly&&!P.rag?wR-1.35:0);if(P.pos.length()<gR){P.pos.setLength(gR);const v=P.vel.dot(up);if(v<0)P.vel.addScaledVector(up,-v);P.grounded=true;if(P.heat>.35&&P.fly){const k=P.heat;P.heat=0;P.wasSpace=false;FIRE.visible=false;meteorStrike(P.pos.clone(),k,false);P.vel.copy(up).multiplyScalar(10);P.dashT=0;P.dashHeld=false;land(up);return}
+ if(dashing&&gs.HOLD&&gs.HOLD.kind==='enemy'&&P.dashDir.dot(up)<-.15){enemySlam(P.pos.clone());return}if(dashing&&bigHeld()&&P.dashDir.dot(up)<-.15){heldBlast(P.pos.clone(),true);P.vel.copy(up).multiplyScalar(8);if(P.fly)land(up);return}if(P.fly&&!keys.Space&&!dashing&&P.flyT>.3)land(up)}
  if(dashing)dashSmash(up);
  else if(P.rag)ragSmash(up,dt);
  else if(knocked)knockSmash(up);
@@ -78,8 +78,7 @@ function updPlayer(dt){
  if(P.rag&&P.grounded)ragGround(up,dt);
  if(P.grounded&&knocked&&!P.rag&&!was&&vIn<-14){hurt(8);P.knockT=0;burst(P.pos.clone(),0x6f6888,10,.5,8);dust(P.pos.clone(),2.5,2);gs.shake=Math.max(gs.shake,.35)}
  if(P.grounded&&!P.rag){if(!was&&vIn<-11){P.land=.2;burst(P.pos.clone().addScaledVector(up,.2),0xbbb4a8,5,.25,4);fxRing(P.pos.clone().addScaledVector(up,.1),up,2.2,0xffffff,.3,.3)}P.jumps=0}
- if(dashing){P.ghostT-=dt;if(P.ghostT<=0){spawnGhost();P.ghostT=P.fly?.04:.06}}
- hero.root.position.copy(P.pos);orient(hero.root,up,P.fwd);if(P.rag)ragPose(up,dt)}
+ if(dashing){P.ghostT-=dt;if(P.ghostT<=0){spawnGhost();P.ghostT=P.fly?.04:.06}}}
 const altMul=()=>1+clamp((P.pos.length()-R-30)/45,0,8);
 const flySpeed=()=>TUNE.move.fly*(1+.15*items.boots)*altMul();
 // opening dive: from the hero's spot in space straight down onto the planet, ending in a superhero landing
@@ -89,7 +88,7 @@ const FIRE=new THREE.Group();{const c=new THREE.Mesh(new THREE.ConeGeometry(1,1,
 function fireAt(o,p,v,k){o.visible=k>.02;if(!o.visible)return;o.position.copy(p);o.lookAt(p.clone().sub(v));o.scale.setScalar(.4+1.1*k);o.children.forEach((m,i)=>{m.material.opacity=(i===2?.4:.55)*k*(.8+.2*Math.sin(gs.T*40+i))})}
 function heatTrail(p,v,k,sz){for(let i=0;i<1+k*3;i++)sparkV(p.clone().add(rndDir().multiplyScalar(sz*rnd(.4,1))),v.clone().multiplyScalar(-rnd(.1,.3)).add(rndDir().multiplyScalar(4)),pick([0xff7a2e,0xffd166,0xff5a1f]),rnd(.3,.6));if(Math.random()<k*.6)dust(p.clone().addScaledVector(v.clone().normalize(),-sz*1.5),sz*.6,1,0x5a4a48)}
 function meteorStrike(p,k,big){const up=p.clone().normalize(),r=(big?12:9)*(.6+.6*k);crater(p,r,r*.45);carveAll(p,r*.8,.8,null,2);carvePieces(p,r*.9,10);knockProps(p,r*2.2,34);
- for(const c of gs.cars)if(!c.dead&&!c.fly&&c.g.position.distanceTo(p)<r*1.8)explodeCar(c);
+ for(const c of gs.cars)if(!c.dead&&!c.fly&&c.pos.distanceTo(p)<r*1.8)explodeCar(c);
  for(const o of gs.enemies)if(!o.ko&&!o.thrown&&!o.held&&capDist(o,p)<r*1.6){if(o.type==='rival'){o.hp-=Math.round(180*k);o.flash=.2;if(o.hp<=0)bossDie(o);else if(o.st==='dazed')ragdollEnemy(o,o.pos.clone().sub(p).normalize(),o.pos.clone(),true);else rivalKnock(o,o.pos.clone().sub(p).normalize(),o.pos.clone(),1.4,true)}else{ragdollEnemy(o,o.pos.clone().sub(p).normalize().addScaledVector(up,.3),o.pos.clone(),true);if(o.rg)o.rg.shock=1}}
  const c=p.clone().addScaledVector(up,1.5);impactFrame(c,1);gs.hitstop=.2;gs.shake=1.4;fxRing(p.clone().addScaledVector(up,.4),up,r*3.4,0xffb36b,.8,.7);fxRing(p.clone().addScaledVector(up,.6),up,r*2,0xff7a2e,.6,.6);fxRing(c,up,r*4.5,0xffd166,1,.3);
  fireBlast(c,1.4+k);for(let i=0;i<5;i++)fireBlast(p.clone().add(rndDir().multiplyScalar(r*.7)).setLength(GR(p)+2),.5+.3*k);
@@ -106,14 +105,12 @@ function updIntro(dt){const I=P.intro;I.t+=dt;const up=P.pos.clone().normalize()
  if(I.t>.45){P.ghostT=(P.ghostT||0)-dt;if(P.ghostT<=0){spawnGhost();P.ghostT=.035}if(Math.random()<.5)sparkV(P.pos.clone().add(rndDir().multiplyScalar(2)),P.vel.clone().multiplyScalar(-.25),pick([0xffffff,0x9ff7ff,0xffd9a8]),.3);
   const alt=P.pos.length()-R;if(alt<120&&!I.fire){I.fire=1;fxRing(P.pos.clone(),to,6,0xffffff,.4,.6);sfx('whoosh')}if(alt<120)gs.shake=Math.max(gs.shake,.15)}
  if(I.t<.05&&!I.snd){I.snd=1;sfx('charged',null,.6);fxRing(P.pos.clone(),to,4,0xffffff,.35,.6)}
- hero.root.position.copy(P.pos);orient(hero.root,up,P.fwd);
  if(P.pos.length()<=GR(P.pos)+.2||dist<spd*dt){ // superhero landing
   P.pos.copy(tgt);const u=tgt.clone().normalize();P.intro=null;P.fly=false;P.vel.set(0,0,0);P.land=.25;P.grounded=true;gs.pitch=-.35;
-  crater(tgt,6,2);carveAll(tgt,5,.6,null,1.4);knockProps(tgt,16,24);for(const k of gs.cars)if(!k.dead&&!k.fly&&k.g.position.distanceTo(tgt)<14)launchCar(k,k.g.position.clone().sub(tgt).normalize());
+  crater(tgt,6,2);carveAll(tgt,5,.6,null,1.4);knockProps(tgt,16,24);for(const k of gs.cars)if(!k.dead&&!k.fly&&k.pos.distanceTo(tgt)<14)launchCar(k,k.pos.clone().sub(tgt).normalize());
   impactFrame(tgt.clone().addScaledVector(u,1),1);gs.hitstop=.12;gs.shake=1;starFlash(tgt.clone().addScaledVector(u,1),14,0xffffff,.25);fxRing(tgt.clone().addScaledVector(u,.3),u,16,0xffffff,.5,.6);fxRing(tgt.clone().addScaledVector(u,.3),u,9,0x9ff7ff,.35,.7);
   burst(tgt.clone().addScaledVector(u,.3),0x8a7a6a,24,.8,14);dust(tgt,6,6);sparks(tgt.clone().addScaledVector(u,.5),60,24);sfx('heavy',tgt);sfx('boom',tgt);
   for(let i=0;i<26;i++)chunk(tgt.clone().addScaledVector(u,.6),rndDir().multiplyScalar(rnd(6,14)).addScaledVector(u,rnd(8,18)),rnd(.3,.9),pick([0x6f5f58,0x5a4a68,0x8a7a6a]));
-  hero.root.position.copy(P.pos);orient(hero.root,u,P.fwd);
   if(P.introBoss){P.introBoss=false;setTimeout(()=>{if(!gs.boss&&!gs.bossDone)spawnBoss()},600)}}}
 function startFly(up){P.fly=true;P.flyT=0;P.vel.multiplyScalar(.4).addScaledVector(up,5);fxRing(P.pos.clone(),up,3.5,0xffffff,.35,.5);dust(P.pos.clone(),2,2);sfx('whoosh')}
 function land(up){P.fly=false;P.flipT=9;fxRing(P.pos.clone().addScaledVector(up,.1),up,2.5,0xffffff,.3,.3)}
@@ -127,7 +124,7 @@ function dashSmash(up){
  const n=carveAll(c,r,.6,P.dashDir,1.5)+carvePieces(c,r+.4,3);knockProps(c,r+3,20,P.dashDir);
  for(const e of gs.enemies)if(!e.ko&&!e.held&&!e.thrown&&e.dashId!==P.dashId&&capDist(e,c)<r){e.dashId=P.dashId;const u2=e.pos.clone().normalize();e.flash=.15;sparks(c.clone(),10,10,null,P.dashDir);
   if(e.type==='rival'){if(!rivalArmored(e)){e.vel.addScaledVector(P.dashDir,14);if(e.st==='hover'){e.st='recover';e.t=0}}}else{const hv=e.type==='tank'||e.type==='armor';e.vel.addScaledVector(P.dashDir,hv?5:13).addScaledVector(u2,hv?1:5);e.stag=hv?.4:.8;e.cd=Math.max(e.cd,.9);if(e.type==='sniper'&&e.charge>0)e.charge=-1}}
- for(const k of gs.cars)if(!k.dead&&!k.fly&&!k.held&&k.g.position.distanceTo(c)<r+1.5)launchCar(k,P.dashDir);
+ for(const k of gs.cars)if(!k.dead&&!k.fly&&!k.held&&k.pos.distanceTo(c)<r+1.5)launchCar(k,P.dashDir);
  if(n&&bigHeld()){heldBlast(c.clone().addScaledVector(P.dashDir,1.5),false);return}
  if(n){if(P.dashT<.09&&P.dashTot<3)P.dashT=.09;
   if(P.impCd<=0){P.impCd=.14;impactFrame(c,0);starFlash(c,r*2.2,0xffffff,.14);sparks(c,26,18,null,P.dashDir);dust(c,2.5,2);gs.shake=Math.max(gs.shake,.3);gs.hitstop=Math.max(gs.hitstop,.03);sfx('hit',null,.8)}}}

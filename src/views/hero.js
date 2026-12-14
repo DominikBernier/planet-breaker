@@ -7,6 +7,7 @@ import {V3,ZAX,_c,_v,_v2,_w,clamp,damp,orient,perp,pick,rnd,rndDir} from '../cor
 import {capDist} from '../enemies/enemies.js';
 import {fxBeam,fxRing} from '../fx/effects.js';
 import {flySpeed} from '../hero/player.js';
+import {_qr,_rgY} from '../hero/ragdoll.js';
 import {THREE} from '../lib/three.js';
 import {SPK,SPN,spMesh,sparks,starFlash} from '../render/look.js';
 import {MENU} from '../ui/title.js';
@@ -166,7 +167,7 @@ function camDir(){const up=P.pos.clone().normalize(),r=new V3().crossVectors(P.f
 const punchPoint=rad=>P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.35).addScaledVector(camDir(),1.3+rad*.6);
 function inRange(pp,rad){for(const b of gs.buildings)if(b.mid.distanceToSquared(pp)<(b.br+rad)**2&&carve(b,pp,rad,0,null,true))return true;
  for(const e of gs.enemies)if(!e.ko&&capDist(e,pp)<rad)return true;
- for(const c of gs.cars)if(!c.dead&&c.g.position.distanceTo(pp)<rad+1.4)return true;return false}
+ for(const c of gs.cars)if(!c.dead&&c.pos.distanceTo(pp)<rad+1.4)return true;return false}
 
 // ---------- charge auras: energy gathering at the fist for a charged punch, around the body while straining to grab
 function sparkV(p,v,col,life){const s=SPK[gs.spI],id=gs.spI;gs.spI=(gs.spI+1)%SPN;s.p.copy(p);s.v.copy(v);s.max=s.life=life;spMesh.setColorAt(id,_c.set(col));spMesh.instanceColor.needsUpdate=true}
@@ -192,4 +193,9 @@ function updAuras(dt){auraT+=dt;const up=P.pos.clone().normalize(),c=P.charge;
   for(let i=0;i<1+g*3;i++)if(Math.random()<.5){const a=perp(up).applyAxisAngle(up,rnd(0,6.28)),q=P.pos.clone().addScaledVector(a,rnd(.9,1.7)+.6*g).addScaledVector(up,rnd(0,.4));sparkV(q,up.clone().multiplyScalar(rnd(3,6)+3*g).addScaledVector(a,-.6),full?pick([0xffd166,0xffffff]):pick([0x7ff5e9,0xc6fff7]),rnd(.3,.5))}
   if(full&&!gMax){gMax=true;fxRing(P.pos.clone().addScaledVector(up,.2),up,4.5,0xffd166,.35,.8);starFlash(P.pos.clone().addScaledVector(up,1.4),4.5,0xffd166,.22);sfx('charged');gs.shake=Math.max(gs.shake,.15)}}
  else{gCol.visible=gRing.visible=false;gMax=false}}
-export {FISTG,HIP,animHero,camDir,co,cp,curRad,hero,inRange,punchDmg,punchPoint,punchRad,ret,retDisc,runSpeed,sparkV,spawnGhost,updAuras,updCape,updGhosts};
+// the hero model follows the player state: called once per step right after updPlayer (grab.js orients
+// held objects from hero.root in the same step), and adds the ragdoll pose while knocked down
+function placeHero(dt){const up=P.pos.clone().normalize();hero.root.position.copy(P.pos);orient(hero.root,up,P.fwd);if(P.rag)ragPose(up,dt)}
+function ragPose(up,dt){if(P.ragSkid){orient(hero.root,up,P.ragDir.clone().addScaledVector(up,-P.ragDir.dot(up)).normalize());P.ragA=damp(P.ragA,-1.45,10,dt);hero.root.rotateX(P.ragA+Math.sin(gs.T*25)*.04);hero.root.position.addScaledVector(up,.32);return}
+ hero.root.quaternion.multiply(_qr.setFromAxisAngle(P.ragAx,P.ragA));const c=_rgY.set(0,1,0).applyQuaternion(hero.root.quaternion);hero.root.position.addScaledVector(up,1).addScaledVector(c,-1)}
+export {FISTG,HIP,animHero,camDir,co,cp,curRad,hero,inRange,placeHero,punchDmg,punchPoint,punchRad,ret,retDisc,runSpeed,sparkV,spawnGhost,updAuras,updCape,updGhosts};
