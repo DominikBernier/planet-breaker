@@ -48,6 +48,6 @@ function updRags(dt){for(const e of gs.rags){const g=e.rg,m=e.m,s=e.d.s,rv=e.typ
   if(rv&&e.hp<=0){g.done=1;bossDie(e);continue}
   if((g.skid&&sp<6)||g.t>6){g.done=1;e.rg=null;e.thrown=false;
    if(rv){e.st='stun';e.t=0;e.vel.set(0,0,0)}
-   else{e.dead=true;if(m.head&&!e.gibbed)gore(e,e.pos.clone(),g.hd,2);gs.world.remove(m.root);maybeHeal(e.pos.clone());burst(e.pos.clone().setLength(Math.max(R+.5,e.pos.length())),e.d.armor,tk?16:7,tk?.6:.35,7);if(tk){burst(e.pos.clone(),0xff8a3c,10,.6,10);sfx('boom',e.pos)}}}}
+   else{e.dead=true;if(m.humanoid&&!e.gibbed)gore(e,e.pos.clone(),g.hd,2);gs.world.remove(m.root);maybeHeal(e.pos.clone());burst(e.pos.clone().setLength(Math.max(R+.5,e.pos.length())),e.d.armor,tk?16:7,tk?.6:.35,7);if(tk){burst(e.pos.clone(),0xff8a3c,10,.6,10);sfx('boom',e.pos)}}}}
  gs.rags=gs.rags.filter(e=>!e.rg||!e.rg.done);gs.rags=gs.rags.filter(e=>e.rg)}
 export {ragShock,ragdollEnemy,updRags};

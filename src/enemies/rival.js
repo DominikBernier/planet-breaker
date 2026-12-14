@@ -25,7 +25,7 @@ function rivalWindup(e,up){e.st='windup';e.t=0;e.ramDir=P.pos.clone().addScaledV
 function updRival(e,dt){
  const m=e.m,s=e.d.s,up=e.pos.clone().normalize(),pu=P.pos.clone().normalize(),chest=P.pos.clone().addScaledVector(pu,1.2),to=chest.clone().sub(e.pos),dist=to.length();
  e.t+=dt;if(e.dz===undefined)e.dz=0;{const th=[.75,.5,.25];let hit=false;while(e.dz<3&&e.hp/e.max<th[e.dz]){e.dz++;hit=true}if(hit&&e.st!=='dazed')startDaze(e)}
- e.flash-=dt;if(e.st!=='pcharge'&&e.st!=='pdash')m.armorM.emissive.setRGB(e.flash>0?.7:e.st==='windup'?.5+.4*Math.sin(gs.T*40):0,e.flash>0?.7:0,e.flash>0?.7:e.st==='windup'?.1:0);
+ e.flash-=dt;if(e.st!=='pcharge'&&e.st!=='pdash')m.glow(e.flash>0?.7:e.st==='windup'?.5+.4*Math.sin(gs.T*40):0,e.flash>0?.7:0,e.flash>0?.7:e.st==='windup'?.1:0);
  let face=to.clone().addScaledVector(up,-to.dot(up));
  if(e.st==='hover'){e.orb+=dt*.5;const side=perp(pu).applyAxisAngle(pu,e.orb),target=P.pos.clone().addScaledVector(side,17).addScaledVector(pu,5);target.setLength(Math.max(target.length(),GR(target)+3));
   e.vel.lerp(target.sub(e.pos).multiplyScalar(1.6).clampLength(0,22),1-Math.exp(-3*dt));e.pos.addScaledVector(e.vel,dt);
@@ -66,11 +66,11 @@ function updRival(e,dt){
   if(e.t>6.5){e.st='hover';e.t=0;e.ramT=Math.max(e.ramT,1.5);fxRing(e.pos.clone().addScaledVector(up,1.5*s),up,5,0xff3355,.3,.6);toast('He shook it off','')}}
  else if(e.st==='pcharge'){e.vel.multiplyScalar(Math.exp(-5*dt));e.pos.addScaledVector(e.vel,dt);const PT=1.15,q=Math.min(1,e.t/PT);
   if(!e.pfx){e.pfx=new THREE.Group();const c=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:0xfff0b0})),g=new THREE.Mesh(SPH,fxMat(0xffa020,.6));g.scale.setScalar(1.8);e.pfx.add(g,c);gs.world.add(e.pfx)}
-  e.m.root.updateMatrixWorld(true);const fp=m.arms[1].fist.getWorldPosition(new V3());e.pfx.position.copy(fp);e.pfx.scale.setScalar((.35+.7*q)*(1+.15*Math.sin(gs.T*40)));
-  m.armorM.emissive.setRGB(.22+.3*q*(Math.sin(gs.T*30)*.5+.5),.1+.12*q,0);if(Math.random()<.5+q*.4)sparkV(fp.clone().add(rndDir().multiplyScalar(rnd(3,7))),rndDir().multiplyScalar(-6),pick([0xffb020,0xffe08a,0xff7a2e]),.3);
+  e.m.root.updateMatrixWorld(true);const fp=m.sockets.fistR.getWorldPosition(new V3());e.pfx.position.copy(fp);e.pfx.scale.setScalar((.35+.7*q)*(1+.15*Math.sin(gs.T*40)));
+  m.glow(.22+.3*q*(Math.sin(gs.T*30)*.5+.5),.1+.12*q,0);if(Math.random()<.5+q*.4)sparkV(fp.clone().add(rndDir().multiplyScalar(rnd(3,7))),rndDir().multiplyScalar(-6),pick([0xffb020,0xffe08a,0xff7a2e]),.3);
   if(Math.random()<.35)converge(fp,1,5,12,[0xffb020,0xffe08a,0xff7a2e],.1+.05*q);if(e.t>PT){e.st='pdash';e.t=0;e.pdir=to.clone().normalize();e.hitP=0;sfx('whoosh',e.pos);fxRing(e.pos.clone().addScaledVector(up,1.5*s),e.pdir,5,0xffb020,.3,.7)}}
  else if(e.st==='pdash'){const want=to.clone().normalize();e.pdir.lerp(want,1-Math.exp(-2.2*dt)).normalize();e.vel.copy(e.pdir).multiplyScalar(56);e.pos.addScaledVector(e.vel,dt);face=e.pdir.clone().addScaledVector(up,-e.pdir.dot(up));
-  e.m.root.updateMatrixWorld(true);const fp=m.arms[1].fist.getWorldPosition(new V3());if(e.pfx)e.pfx.position.copy(fp);m.armorM.emissive.setRGB(.5,.24,0);
+  e.m.root.updateMatrixWorld(true);const fp=m.sockets.fistR.getWorldPosition(new V3());if(e.pfx)e.pfx.position.copy(fp);m.glow(.5,.24,0);
   const c=e.pos.clone().addScaledVector(up,1.4*s);const n=carveAll(c,3,.6,e.pdir,1.4);knockProps(c,5,18,e.pdir);if(n&&e.icd<=0){e.icd=.15;sparks(c,16,14,[0xffb020,0xffffff],e.pdir);dust(c,2,2)}e.icd-=dt;
   if(Math.random()<.8)sparkV(fp.clone(),e.pdir.clone().multiplyScalar(-14).add(rndDir().multiplyScalar(4)),pick([0xffb020,0xffe08a]),.3);
   if(!e.hitP&&(fp.distanceTo(chest)<3.2||c.distanceTo(chest)<3.4)){e.hitP=1;hurt(30);if(gs.state==='play'&&!P.rag){const kd=e.pdir.clone().addScaledVector(pu,-e.pdir.dot(pu)).normalize();ragdoll(kd.multiplyScalar(85).addScaledVector(pu,18))}
@@ -83,7 +83,7 @@ function updRival(e,dt){
   if(Math.random()<.3+q*.5)fxBeam(hp,hp.clone().add(rndDir().multiplyScalar(rnd(1.5,3.5))),pick([0xffffff,0x9ff4ff]),.07+.05*q,.07,.95);
   if(e.t>CT)beamFire(e,up,s)}
  else if(e.st==='beam'){e.vel.multiplyScalar(Math.exp(-6*dt));e.pos.addScaledVector(e.vel,dt);if(e.beam)face=e.beam.dir.clone().addScaledVector(up,-e.beam.dir.dot(up));if(e.t>3){e.st='hover';e.t=0}}
- else if(e.st==='repulse'){e.vel.multiplyScalar(Math.exp(-8*dt));e.pos.addScaledVector(e.vel,dt);m.armorM.emissive.setScalar(.4+.4*Math.sin(gs.T*50));
+ else if(e.st==='repulse'){e.vel.multiplyScalar(Math.exp(-8*dt));e.pos.addScaledVector(e.vel,dt);m.glow(.4+.4*Math.sin(gs.T*50));
   if(Math.random()<.8)sparkV(e.pos.clone().addScaledVector(up,1.2*s).add(rndDir().multiplyScalar(4)),rndDir().multiplyScalar(-6),0xffffff,.2);
   if(e.t>.4){e.st='hover';e.t=0;const c=e.pos.clone().addScaledVector(up,1.2*s);fxRing(c,pu,16,0xffffff,.45,.8);fxSphere(c,10,0xffd6f4,.3,.5);sparks(c,60,24,[0xffffff,0xff9be8]);knockProps(c,16,26);sfx('heavy',c);gs.shake=Math.max(gs.shake,.5);
    if(chest.distanceTo(c)<13){hurt(10);const away=chest.clone().sub(c).normalize();knockPlayer(away.multiplyScalar(64).addScaledVector(pu,18),1);impactFrame(chest,0)}}}
@@ -93,29 +93,7 @@ function updRival(e,dt){
  const g=GR(e.pos)+.2;if(e.pos.length()<g)e.pos.setLength(g);
  if(e.st!=='ram'&&e.st!=='knock')for(const h of[.6*s,1.7*s]){const c=e.pos.clone().addScaledVector(up,h),c0=c.clone();_nA.set(0,0,0);if(collide(c,.55*s,_nA)){e.pos.add(c.sub(c0));_nA.normalize();const vn=e.vel.dot(_nA);if(vn<0)e.vel.addScaledVector(_nA,-vn)}}
  if(face.lengthSq()<1e-4)face=perp(up);orient(m.root,up,face.normalize());m.root.position.copy(e.pos);
- // pose
- const sp=e.vel.length(),A=e.A,k=12,J2=(n,v,kk)=>(A[n]=damp(A[n]===undefined?v:A[n],v,kk||k,dt));
- const br=Math.sin(gs.T*2.2),q2=Math.min(1,e.t/2.3);
- let t={hx:-.06,ty:0,shL:.12+br*.03,shR:.12+br*.03,szL:-.38,szR:.38,elL:.55,elR:.55,thL:.12,knL:-.28,thR:-.06,knR:-.22,tx:br*.03,hd:0};
- if(e.st==='ram')t={hx:-1.05,ty:.45,shL:1.0,shR:-.9,szL:-.15,szR:.3,elL:1.5,elR:1.1,thL:1.05,knL:-1.3,thR:-.55,knR:-.7,tx:-.25,hd:.5};
- else if(e.st==='windup')t={hx:-.45,ty:-.45,shL:-.8,shR:-1.05,szL:-.45,szR:.35,elL:1.7,elR:1.8,thL:.95,knL:-1.5,thR:-.45,knR:-.9,tx:-.2,hd:.3};
- else if(e.st==='charge')t={hx:.04,ty:0,shL:1.15+q2*.25,shR:1.15+q2*.25,szL:.5,szR:-.5,elL:.75-q2*.25,elR:.75-q2*.25,thL:.75,knL:-1.15,thR:.75,knR:-1.15,tx:-.12,hd:-.1,wide:.32};
- else if(e.st==='beamcharge')t={hx:-.08,ty:-.65,shL:1.05,shR:-.55,szL:.3,szR:.25,elL:1.35,elR:1.75,thL:.6,knL:-.85,thR:-.45,knR:-.45,tx:-.08,hd:.2,wide:.15};
- else if(e.st==='beam')t={hx:-.12,ty:.35,shL:-.35,shR:1.6,szL:-.35,szR:.05,elL:1.5,elR:0,thL:.65,knL:-.9,thR:-.55,knR:-.35,tx:-.15,hd:0,wide:.15};
- else if(e.st==='repulse'){const k=Math.min(1,e.t/.4);t={hx:.15+.75*k,ty:.15,shL:-.6,shR:.55-.9*k,szL:-.9,szR:.15,elL:.9,elR:.2,thL:1.0+.4*k,knL:-1.4-.5*k,thR:-.25,knR:-1.1,tx:.25*k,hd:-.2,wide:.3}}
- else if(e.st==='pcharge')t={hx:-.3,ty:-.75,shL:.95,shR:-.95,szL:.2,szR:.35,elL:1.2,elR:1.95,thL:.85,knL:-1.25,thR:-.5,knR:-.6,tx:-.15,hd:.15,wide:.2};
- else if(e.st==='pdash')t={hx:-.85,ty:.55,shL:-.55,shR:1.6,szL:-.3,szR:.05,elL:1.4,elR:0,thL:.9,knL:-1.1,thR:-.6,knR:-.5,tx:-.2,hd:.35};
- else if(e.st==='knock')t={hx:.4,ty:Math.sin(gs.T*9)*.2,shL:2.1,shR:1.8,szL:-.9,szR:.9,elL:.35,elR:.4,thL:.7,knL:-1,thR:-.25,knR:-.6,tx:.2,hd:-.45};
- else if(e.st==='dazed'){const sw=Math.sin(gs.T*1.6);t={hx:.45,ty:sw*.15,shL:-.05,shR:.1,szL:-.25,szR:.3,elL:.35,elR:.5,thL:.55,knL:-1.2,thR:.15,knR:-.7,tx:.2+sw*.05,hd:.55+Math.sin(gs.T*2.3)*.12}}
- else if(e.st==='stun')t={hx:-.3,ty:Math.sin(gs.T*7)*.3,shL:Math.sin(gs.T*9),shR:-Math.sin(gs.T*9),szL:-1,szR:1,elL:.6,elR:.6,thL:Math.sin(gs.T*8),knL:-.8,thR:-Math.sin(gs.T*8),knR:-.8,tx:0,hd:.3};
- else if(e.held)t={hx:-.2,ty:Math.sin(gs.T*11)*.25,shL:2.2+Math.sin(gs.T*13)*.6,shR:2.0-Math.sin(gs.T*12)*.6,szL:-.6,szR:.6,elL:.8,elR:.8,thL:.6+Math.sin(gs.T*10)*.4,knL:-.9,thR:-.2-Math.sin(gs.T*10)*.4,knR:-.7,tx:0,hd:0};
- else if(sp>9)t={hx:-1.25,ty:0,shL:.7,shR:3.0,szL:-.2,szR:-.05,elL:1.5,elR:0,thL:.15,knL:-.85,thR:-.05,knR:-.15,tx:0,hd:.4};
- const w=t.wide||0;m.hips.rotation.x=J2('hx',t.hx,e.st==='ram'?16:8);m.torso.rotation.y=J2('ty',t.ty);m.torso.rotation.x=J2('tx',t.tx);m.head.rotation.x=J2('hd',t.hd);
- m.arms[0].sh.rotation.x=J2('shL',t.shL);m.arms[1].sh.rotation.x=J2('shR',t.shR);m.arms[0].sh.rotation.z=J2('szL',t.szL);m.arms[1].sh.rotation.z=J2('szR',t.szR);
- m.arms[0].el.rotation.x=J2('elL',t.elL);m.arms[1].el.rotation.x=J2('elR',t.elR);m.legs[0].th.rotation.x=J2('thL',t.thL);m.legs[0].kn.rotation.x=J2('knL',t.knL);m.legs[1].th.rotation.x=J2('thR',t.thR);m.legs[1].kn.rotation.x=J2('knR',t.knR);
- m.legs[0].th.rotation.z=J2('wl',-w);m.legs[1].th.rotation.z=J2('wr',w);m.hips.position.y=J2('hy',t.hy!==undefined?t.hy:.95-w*.45-(e.st==='repulse'?.25:0));
- const cg=1+.25*Math.sin(gs.T*(e.st==='charge'||e.st==='beamcharge'?14:3));m.core.scale.set(.13*cg,.17*cg,.09);m.coreG.scale.setScalar(.15*cg);
- const cl=Math.min(1.25,sp/38);m.cape.rotation.x=J2('cp',.12+cl+Math.sin(gs.T*2.6)*.06+(e.st==='ram'?.3:0),6);m.capeLow.rotation.x=J2('cl',.15+cl*.6+Math.sin(gs.T*3.1+1)*.12,5);
+ m.update(e,dt); // pose, energy core and cape (src/views/rival.js)
  $('bossb').style.width=Math.max(0,e.hp/e.max*100)+'%'}
 const rivalArmored=e=>e.st==='charge'||e.st==='beamcharge'||e.st==='windup'||e.st==='pcharge'||e.st==='pdash';
 function rivalKnock(e,dir,at,mul,force){mul=mul||1;if(!force&&rivalArmored(e)){e.flash=.2;const c0=(at||e.pos).clone();impactFrame(c0,0);sparks(c0,30,16,[0xffd166,0xffffff]);fxRing(c0,dir,4,0xffd166,.3,.6);sfx('hit',c0);return}if(e.ball){gs.world.remove(e.ball);e.ball=null}if(e.orbB){gs.world.remove(e.orbB);e.orbB=null}if(e.beam)e.beam.fade=0;pfxOff(e);const up=e.pos.clone().normalize();

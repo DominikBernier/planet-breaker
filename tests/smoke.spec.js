@@ -59,6 +59,43 @@ test('game boots and every major system runs without errors', async ({ page }) =
     expect(s.enemies).toBeGreaterThan(4);
   });
 
+  await test.step('every view implements the contract (src/views/index.js)', async () => {
+    const bad = await page.evaluate(() => {
+      const pb = window.__pb, out = [];
+      const limbs = ['kick', 'part', 'detach'];
+      const need = { soldier: limbs, sniper: limbs, tank: limbs, boss: limbs, armor: ['aimBarrel', 'setBeacon', 'kick'], jet: ['thrust', 'kick'], rival: ['struggle'] };
+      const seen = new Set();
+      for (const e of pb.enemies) {
+        const m = e.m; seen.add(e.type);
+        if (!m.root || !m.root.isObject3D) out.push(e.type + ': root');
+        if (!m.sockets || !Array.isArray(m.sockets.muzzles)) out.push(e.type + ': sockets.muzzles');
+        if (typeof m.humanoid !== 'boolean') out.push(e.type + ': humanoid');
+        if (m.humanoid && !(m.sockets.head && m.sockets.chest)) out.push(e.type + ': sockets.head/chest');
+        for (const k of ['update', 'glow', ...(need[e.type] || [])]) if (typeof m[k] !== 'function') out.push(e.type + ': ' + k + '()');
+      }
+      for (const t of ['soldier', 'armor', 'jet', 'rival']) if (!seen.has(t)) out.push('no ' + t + ' spawned to check');
+      const hs = pb.hero.sockets || {};
+      for (const k of ['head', 'chest', 'fistR']) if (!hs[k] || !hs[k].isObject3D) out.push('hero: sockets.' + k);
+      return out;
+    });
+    expect(bad).toEqual([]);
+  });
+
+  await test.step('gore: limbs come off through the view', async () => {
+    await run(1, `
+      const p = pb.P.pos, side = pb.perp(p.clone().normalize());
+      const a = pb.spawnEnemy('soldier', p.clone().addScaledVector(side, 9)), b = pb.spawnEnemy('soldier', p.clone().addScaledVector(side, -9));
+      window.__g0 = pb.GIBS.length;
+      pb.gore(a, a.pos.clone(), side.clone(), 1);   // light hit: one or two limbs
+      pb.gore(b, b.pos.clone(), side.clone(), 2);   // big hit: all five limbs and the torso
+      window.__g1 = pb.GIBS.length; window.__gibbed = !!b.gibbed;
+    `);
+    const g = await page.evaluate(() => ({ added: window.__g1 - window.__g0, gibbed: window.__gibbed }));
+    expect(g.added, 'parts detached').toBeGreaterThanOrEqual(7);
+    expect(g.gibbed).toBe(true);
+    await run(120); // let the parts fly and land
+  });
+
   await test.step('melee, grab and throw, dash', async () => {
     await run(30, 'pb.punch(0)');
     await run(60, 'pb.punch(1)');

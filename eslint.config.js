@@ -22,6 +22,19 @@ export default [
     },
   },
   {
+    // the view boundary (see src/views/index.js): gameplay uses a model's root, sockets and methods only,
+    // never its internal parts, so the procedural models can be swapped for imported assets
+    files: ['src/**/*.js'],
+    ignores: ['src/views/**'],
+    rules: {
+      'no-restricted-syntax': ['error',
+        { selector: "MemberExpression[object.property.name='m'][property.name=/^(legs|arms|torso|hips|head|armorM|barrel|beacon|flame|turret|core|coreG|cape|capeLow|muzzles|limbs|fist)$/]", message: 'Model internals belong to src/views/. Use the view contract (sockets, update, glow, part/detach, ...).' },
+        { selector: "MemberExpression[object.name='m'][property.name=/^(legs|arms|torso|hips|head|armorM|barrel|beacon|flame|turret|core|coreG|cape|capeLow|muzzles|limbs|fist)$/]", message: 'Model internals belong to src/views/. Use the view contract (sockets, update, glow, part/detach, ...).' },
+        { selector: "MemberExpression[object.name='hero'][property.name=/^(legs|arms|torso|hips|head|armorM|barrel|beacon|flame|turret|core|coreG|cape|capeLow|muzzles|limbs|fist|M|em)$/]", message: 'Hero model internals belong to src/views/hero.js. Use hero.sockets / hero.root.' },
+      ],
+    },
+  },
+  {
     files: ['tools/**/*.cjs'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs', globals: globals.node },
   },

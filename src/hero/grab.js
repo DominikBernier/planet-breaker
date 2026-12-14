@@ -154,7 +154,7 @@ function holdRest(o){const up=P.pos.clone().normalize(),top=P.pos.clone().addSca
 function updHold(dt){if(!gs.HOLD)return;const o=gs.HOLD.obj;
  if(gs.HOLD.kind==='rival'){const e=gs.HOLD.e,up=P.pos.clone().normalize(),d=camDir(),hp=P.pos.clone().addScaledVector(up,1.3).addScaledVector(d,3.4);
   o.position.copy(hp);e.pos.copy(hp).addScaledVector(up,-1.9);orient(o,up,d.clone().negate().addScaledVector(up,d.dot(up)).normalize());o.position.copy(e.pos);
-  const m=e.m;m.arms[0].sh.rotation.x=Math.sin(gs.T*14)*1.2;m.arms[1].sh.rotation.x=-Math.sin(gs.T*14)*1.2;m.legs[0].th.rotation.x=Math.sin(gs.T*12)*.9;m.legs[1].th.rotation.x=-Math.sin(gs.T*12)*.9;
+  e.m.struggle(gs.T);
   gs.HOLD.t+=dt;gs.HOLD.cd-=dt;
   // smashing him through buildings: every wall he goes through hurts him a lot
   const n=carveAll(hp,3,.7,P.vel.lengthSq()>1?P.vel.clone().normalize():d,1.5)+carvePieces(hp,3.3,3);
@@ -168,7 +168,7 @@ function updHold(dt){if(!gs.HOLD)return;const o=gs.HOLD.obj;
   else{if(!gs.HOLD.popped){gs.HOLD.popped=1;gs.HOLD.mid=o.position.clone();gs.shake=Math.max(gs.shake,.3);dust(gs.HOLD.start,2+(gs.HOLD.s0||1),3);sparks(gs.HOLD.start,16,10);sfx('rip');gs.hitstop=Math.max(gs.hitstop,.05)}
    const k=Math.min(1,(a-.3)/.32)-1,e=1+2.7*k*k*k+1.7*k*k,hp=holdRest(o);o.position.lerpVectors(gs.HOLD.mid,hp,e)}}
  else{const hp=holdRest(o);if(gs.HOLD.settle===undefined)gs.HOLD.settle=0;gs.HOLD.settle+=dt;if(gs.HOLD.settle<.12)o.position.lerp(hp,1-Math.exp(-30*dt));else o.position.copy(hp)}
- if(gs.HOLD.kind==='enemy'){const m=gs.HOLD.e.m;m.legs[0].th.rotation.x=Math.sin(gs.T*16)*.8;m.legs[1].th.rotation.x=-Math.sin(gs.T*16)*.8}}
+ if(gs.HOLD.kind==='enemy')gs.HOLD.e.m.kick(gs.T)}
 function updThrown(dt){
  for(const t of gs.thrown){t.t+=dt;const o=o3(t);let hit=null;
   if(t.fromSpace){const alt=o.position.length()-R,dn=-t.vel.dot(o.position.clone().normalize());if(alt<230&&dn>0){t.heat=Math.min(1,(t.heat||0)+dt*.6);t.vel.addScaledVector(o.position.clone().normalize(),-G*.6*dt)}
@@ -187,7 +187,7 @@ function thrownPts(t){const o=t.obj;if(!t.so){t.so=[];if(t.pts){const st=Math.ma
 function throwImpact(t,p){if(waterDepth(p)>.4&&!(t.heat>.3))splash(p.clone(),clamp(t.impactR/3,.6,2));if(t.fire){gs.world.remove(t.fire);t.fire=null}if(t.heat>.3&&p.length()<GR(p)+3){meteorStrike(p.clone().setLength(GR(p)),t.heat*(.6+Math.min(1,t.impactR/6)),true)}
  const up=p.clone().normalize(),r=t.impactR,dir=t.vel.clone().normalize(),big=r>=4.5;
  if(t.kind==='rival'){const e=t.e;if(p.length()<GR(p)+.6)crater(p.clone().setLength(GR(p)),5,2);e.thrown=false;e.pos.copy(p);e.hp-=t.dmg;e.flash=.2;e.st='stun';e.t=0;e.vel.set(0,0,0);if(e.hp<=0)bossDie(e)}
- else if(t.kind==='enemy'){const e=t.e;e.dead=true;if(e.m.head&&e.type!=='jet')gore(e,p.clone(),t.vel?t.vel.clone():null,2);gs.world.remove(e.m.root);if(e.type==='jet'){fireBlast(p,1.3);ragShock(p,true);crater(p.clone().setLength(GR(p)),6.5,3.2);knockProps(p,13,22)}burst(p,e.d.armor,e.type==='tank'?16:8,.5,9);if(e.type==='tank'){burst(p,0xff8a3c,10,.6,10);if(Math.random()<.4)spawnOrb(p.clone().setLength(R+1.2))}}
+ else if(t.kind==='enemy'){const e=t.e;e.dead=true;if(e.m.humanoid&&e.type!=='jet')gore(e,p.clone(),t.vel?t.vel.clone():null,2);gs.world.remove(e.m.root);if(e.type==='jet'){fireBlast(p,1.3);ragShock(p,true);crater(p.clone().setLength(GR(p)),6.5,3.2);knockProps(p,13,22)}burst(p,e.d.armor,e.type==='tank'?16:8,.5,9);if(e.type==='tank'){burst(p,0xff8a3c,10,.6,10);if(Math.random()<.4)spawnOrb(p.clone().setLength(R+1.2))}}
  else if(t.kind==='car'){t.c.thrown=false;t.c.g.position.copy(p);explodeCar(t.c)}
  else{gs.world.remove(t.obj);const shat=shatterHeld(t,p.clone().addScaledVector(dir,-1.5));const cols=t.cols||[t.col];for(let i=0;i<Math.min(shat?14:70,(t.n||20));i++)chunk(p.clone().add(rndDir().multiplyScalar(r*.4)),rndDir().multiplyScalar(rnd(4,12)).addScaledVector(up,rnd(4,10)).addScaledVector(dir,6),rnd(.3,.9),cols[i%cols.length])}
  const chunkK=t.kind==='rock'||t.kind==='bld';carveAll(p,r*(chunkK?1.15:.85),.6,dir,chunkK?2:1.6);carvePieces(p,r*(chunkK?1.25:.95),r>=4.5?6:3);

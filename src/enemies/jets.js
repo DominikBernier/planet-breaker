@@ -42,9 +42,9 @@ function updJet(e,dt){const up=e.pos.clone().normalize(),m=e.m,alt=e.pos.length(
  const spd=e.js==='attack'?40:e.js==='extend'||e.js==='break'?44:42;e.pos.addScaledVector(e.dir,spd*dt);if(e.pos.length()<GR(e.pos)+14)e.pos.setLength(GR(e.pos)+14);
  const nu=e.pos.clone().normalize();{const qq=new Q4().setFromUnitVectors(up,nu);e.hd.applyQuaternion(qq);e.hd.addScaledVector(nu,-e.hd.dot(nu)).normalize();e.dir.applyQuaternion(qq).normalize()} // follow the curve of the planet
  const fw=e.dir.clone();const yz=nu.clone().addScaledVector(fw,-nu.dot(fw)).normalize();_m.lookAt(new V3(),fw,yz);m.root.quaternion.setFromRotationMatrix(_m);m.root.rotateZ(e.bank);m.root.position.copy(e.pos);
- m.flame.scale.set(1,1+.3*Math.sin(gs.T*40)+(spd>42?.6:0),1);
+ m.thrust(spd);
  if(!e.trail)e.trail=makeTrail(e);
- e.flash-=dt;m.armorM.emissive.setScalar(e.flash>0?.6:0);
+ e.flash-=dt;m.update(e,dt);
  e.cs=spd;if(e.hp<=0)jetShatter(e,e.dir.clone(),e.lastHit||null)}
 // contrails: a tapering ribbon behind each jet so you can read its path and predict where it is heading
 const TRAILS=[],TRN=60;

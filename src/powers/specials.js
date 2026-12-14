@@ -58,7 +58,7 @@ function updLaser(dt){if(!LZ)return;if(P.rag||gs.state!=='play'){laserEnd();retu
   for(const c of gs.cars)if(!c.dead&&!c.held&&!c.thrown&&c.g.position.distanceToSquared(q)<3){hit=q;kind='c';he=c;break}if(he)break}
  if(!hit)hit=o.clone().addScaledVector(f,260);
  // the beams: one from each eye
- const hw=new V3();hero.head.getWorldPosition(hw);const rt=new V3().crossVectors(P.fwd,up).normalize(),fl=1+.25*Math.sin(gs.T*70);
+ const hw=new V3();hero.sockets.head.getWorldPosition(hw);const rt=new V3().crossVectors(P.fwd,up).normalize(),fl=1+.25*Math.sin(gs.T*70);
  LZ.bm.forEach(([ob,cb],i)=>{const e0=hw.clone().addScaledVector(P.fwd,.3).addScaledVector(rt,i?.11:-.11).addScaledVector(up,.04),d=hit.clone().sub(e0),l=d.length();d.divideScalar(l||1);
   for(const m of[ob,cb]){m.position.copy(e0).addScaledVector(d,l/2);m.quaternion.setFromUnitVectors(YAX,d)}ob.scale.set(.36*a*fl,l,.36*a*fl);cb.scale.set(.13*a,l,.13*a);ob.material.opacity=.6*a});
  LZ.spot.position.copy(hit);LZ.spot.scale.setScalar((kind?1.4:.01)*a*(1+.25*Math.sin(gs.T*60)));

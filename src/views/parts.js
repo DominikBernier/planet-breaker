@@ -1,5 +1,4 @@
 import {THREE} from '../lib/three.js';
-
 // ---------- character models: low-poly faceted armour, toon shaded, ink outlined (front faces -Z)
 const facet=g=>{g=g.index?g.toNonIndexed():g.clone();g.computeVertexNormals();return g};
 const FICO=facet(new THREE.IcosahedronGeometry(1,0)),FOCT=facet(new THREE.OctahedronGeometry(1,0)),FDOD=facet(new THREE.DodecahedronGeometry(1,0)),

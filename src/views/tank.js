@@ -2,8 +2,6 @@ import {SPH,mat} from '../core/constants.js';
 import {TOON} from '../core/renderer.js';
 import {THREE} from '../lib/three.js';
 import {FBOX,FCYL6,FWEDGE,inkHulls,rigPart} from './parts.js';
-
-
 // ---------- tank view: model, barrel aim, warning beacon, glow
 function makeTankModel(){const root=new THREE.Group(),hull=TOON({color:0x8f7f4c}),dark=mat(0x2c2a26),tur=mat(0x9f8e58),red=mat(0xd8344f),part=rigPart(root);
  const body=new THREE.Group();root.add(body);
@@ -13,6 +11,13 @@ function makeTankModel(){const root=new THREE.Group(),hull=TOON({color:0x8f7f4c}
  const barrel=new THREE.Group();barrel.position.set(0,.4,-1);turret.add(barrel);part(FCYL6,dark,.26,3.2,.26,0,0,-1.6,barrel,Math.PI/2,0,0);part(FCYL6,dark,.4,.5,.4,0,0,-3.1,barrel,Math.PI/2,0,0);
  const mz=new THREE.Object3D();mz.position.z=-3.4;barrel.add(mz);
  const beacon=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:0xff2020,toneMapped:false}));beacon.scale.setScalar(.22);beacon.position.set(.6,.85,.6);turret.add(beacon);beacon.visible=false;
- inkHulls(root,0x120a18,1.06);const dum=()=>new THREE.Object3D(),hips=new THREE.Group(),torso=new THREE.Group();root.add(hips);hips.add(torso);
- return{root,hips,torso,legs:[{th:dum(),kn:dum()},{th:dum(),kn:dum()}],muzzles:[mz],armorM:hull,turret,barrel,beacon}}
+ inkHulls(root,0x120a18,1.06);
+ return Object.assign({root,armorM:hull,turret,barrel,beacon,humanoid:false,sockets:{muzzles:[mz]}},TANK)}
+// what gameplay may call on a tank view (see src/views/index.js for the contract)
+const TANK={
+ update(e){this.armorM.emissive.setScalar(e.flash>0?.6:0)}, // every frame: hit-flash glow
+ kick(){}, // held: a tank has nothing to kick
+ glow(r,g=r,b=g){this.armorM.emissive.setRGB(r,g,b)},
+ aimBarrel(pitch){this.barrel.rotation.x=pitch},
+ setBeacon(on){this.beacon.visible=on}}; // blinks while an artillery shot is incoming
 export {makeTankModel};

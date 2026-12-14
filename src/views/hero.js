@@ -45,7 +45,10 @@ function makeHeroModel(c){
  return{root,hips,torso,head,legs,arms,M,em}}
 
 const FISTG=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:0xffb36b,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));FISTG.scale.setScalar(1.45);
-const hero=makeHeroModel({suit:0x2f5ec8,armor:0x5f95ea,dark:0x1d3a8a,gold:0xf2c037,skin:0xf3c9a0,hair:0x1e1a26});scene.add(hero.root);hero.arms[1].fist.add(FISTG);
+const hero=makeHeroModel({suit:0x2f5ec8,armor:0x5f95ea,dark:0x1d3a8a,gold:0xf2c037,skin:0xf3c9a0,hair:0x1e1a26});
+// attachment points gameplay may use (fist: charge glow and impacts, head: eye lasers, chest: cape debug)
+hero.sockets={head:hero.head,chest:hero.torso,fistR:hero.arms[1].fist};
+scene.add(hero.root);hero.arms[1].fist.add(FISTG);
 const A={};const J=(n,t,k,dt)=>(A[n]=damp(A[n]===undefined?t:A[n],t,k,dt));
 // two-bone IK for the hero's arms (used for the crossed-arms pose on the title screen); targets are in torso space
 const _ik={S:new V3(),E:new V3(),d:new V3(),pp:new V3(),u:new V3(),f:new V3(),X:new V3(),Y:new V3(),Z:new V3(),m:new THREE.Matrix4()};

@@ -6,12 +6,12 @@ Anime-styled 3D browser game: a superhero on a small spherical planet (radius R=
 - `npm install` once, then `npm run dev` → http://localhost:5173 (Vite).
 - `npm run lint` — ESLint. Errors mean real breakage (an undefined name is usually a missing import); warnings (unused vars etc.) are informational.
 - `npm test` — Playwright smoke tests in headless Chromium (pointer lock and fullscreen are blocked by `tests/no-capture.js`; see CLAUDE.md for the testing rules) with software WebGL (no GPU needed), ~1.5 min. Reuses `npm run dev` if it is running.
-  - `tests/smoke.spec.js` (desktop): intro, every enemy kind, melee, grab/throw, dash, ball/beam/laser, carving and craters, dying → "Try again" → new planet, then the real render loop. Fails on any page or console error.
+  - `tests/smoke.spec.js` (desktop): intro, every enemy kind, every view implements the view contract, gore through the view, melee, grab/throw, dash, ball/beam/laser, carving and craters, dying → "Try again" → new planet, then the real render loop. Fails on any page or console error.
   - `tests/touch.spec.js` (phone, landscape): touch layout switches on, the jump and punch buttons work.
   - Run both after every change that moves code around.
 - `npm run build` → `dist/`.
 - `window.__pb` exposes test hooks: `freeze(bool)`, `step(dt)`, `gs` (shared state), `P` (player), `enemies`, `buildings`, `pieces`, `cars`, `spawnEnemy`, `spawnJet`, `spawnBoss`, `spawnSquad`, `placeSniper`, `crater`, `carveAll`, `damageEnemy`, `punch`, `strike`, `hurt`, `startGrab`, `throwHeld`, `startDash`, `abStart`/`abRelease`, `laserStart`, `ABCD` (special cooldowns), `WAT` (water field), `animHero`, etc. `step()` runs the simulation only; visual-only updaters (`animHero`, `updDust`, `updSparks`, `updDrops`, `updFx`) run in the render loop.
-- Hook gotchas: `spawnEnemy('sniper', pos)` crashes (snipers need a building perch — use `placeSniper()`), and `spawnEnemy('rival', pos)` crashes (its animation state is set by `spawnBoss()` — use that).
+- Hook gotchas: `spawnEnemy('sniper', pos)` crashes (snipers need a building perch — use `placeSniper()`). `spawnEnemy('rival', pos)` works, but only `spawnBoss()` sets up the full boss fight (timers, HUD bar).
 
 ## Code layout (`src/`, ES modules; Three.js r128 still from the CDN via `src/lib/three.js`)
 Section headers inside files still start with `// ----------`.
@@ -37,15 +37,14 @@ Section headers inside files still start with `// ----------`.
 | `world/water.js` | depth field `WAT`, flow sim, water meshes, `splash`, `crater` |
 | `world/landmarks.js` | 10 landmark types `LMDEFS`, `makeStruct` |
 | `world/world.js` | `buildWorld` (planet generation; also runs on restart) |
-| `hero/model.js` | hero + Rival models (parts: head, torso, arms, legs), `animHero`, cape, ghosts, punch-range indicator, charge auras |
 | `hero/player.js` | `updPlayer` (walk/fly/dash/heat re-entry/meteor strike/water), intro flight, `hurt`, death |
 | `hero/combat.js` | punch combo `punch` → `strike` + `lunge` |
 | `hero/grab.js` | `startGrab`, `ripGround`, `HOLD`, `throwHeld`, `updThrown`, `throwImpact` |
 | `hero/ragdoll.js` | player ragdoll |
-| `enemies/enemies.js` | enemy types `EN`, soldier/tank models (`makeHumanoid`), `spawnEnemy`, `damageEnemy`, `damageArea`, enemy weapons (rifles, sniper sight lines, tank shells), `updEnemies` |
+| `enemies/enemies.js` | enemy types `EN`, `spawnEnemy`, `damageEnemy`, `damageArea`, enemy weapons (rifles, sniper sight lines, tank shells), `updEnemies` |
 | `enemies/spawn.js` | `spawnSquad`, `placeSniper`, `spawnBoss`, spawn timers `updSpawns` |
-| `enemies/jets.js` | jet model, flight (`updJet`), contrails `TRAILS`, engine audio, missiles, `jetShatter`/`jetCrash`, `JETPTS` |
-| `enemies/gore.js` | `gore(e,at,dir,power)` detaches head/arms/legs as `GIBS`, blood, `splat` decals |
+| `enemies/jets.js` | jet flight (`updJet`), contrails `TRAILS`, engine audio, missiles, `jetShatter`/`jetCrash` |
+| `enemies/gore.js` | `gore(e,at,dir,power)` picks which limbs come off and asks the view to `detach` them, then flies them as `GIBS`; blood, `splat` decals |
 | `enemies/enemy-ragdolls.js` | enemies launched by charged punches |
 | `enemies/rival.js` | the Rival's state machine (hover/ram/charge/beam/repulse/dazed/super punch), its energy ball (`novaStart`) |
 | `powers/specials.js` | Q energy ball, E beam (`abStart`/`abRelease`), R eye laser (`laserStart`), cooldowns `ABCD` |
@@ -54,18 +53,24 @@ Section headers inside files still start with `// ----------`.
 | `ui/input.js` | mouse/keyboard listeners, shared action handlers (`spaceDown`, `punchDown`…) |
 | `ui/touch.js` | touch joystick, look pad, buttons (`acts` map), touch auto-camera |
 | `ui/camera.js`, `ui/title.js` | over-the-shoulder camera; title-screen view |
+| `views/index.js` | **the view contract** (read its header) and `createView(type,d)`, the one place that decides which model an enemy gets |
+| `views/hero.js` | hero model, `hero.sockets`, `animHero` (animates from `P`), cape, ghosts, punch-range indicator, charge auras |
+| `views/soldier.js` | soldier / sniper / heavy soldier / Warden model (`makeHumanoid`): walk cycle, flinch, `kick`, `part`/`detach` for gore |
+| `views/tank.js`, `views/jet.js` | tank (`aimBarrel`, `setBeacon`); jet (`thrust`, `JETPTS` breakup points) |
+| `views/rival.js` | Rival model; `update(e,dt)` blends its pose from its state machine (`e.st`), pulses the core, swings the cape; `struggle` |
+| `views/parts.js` | shared building blocks: faceted geometry, `rigPart`, `inkHulls` outlines |
 
 ## Conventions
 - **Shared mutable state lives on `gs`** (`core/state.js`): `gs.state`, `gs.T`, `gs.shake`, `gs.hitstop`, `gs.buildings`, `gs.enemies`, `gs.HOLD`, … ES modules can't assign to an imported variable, so anything reassigned by more than one module must be a `gs` property. Objects that are only mutated (`P`, `keys`, `ABCD`, `WAT`…) are exported directly. A `let` used by one module stays private to it.
 - **Load order:** modules should only *define* things at load time. Code that runs at load and calls into other modules can hit a not-yet-initialised import. Boot work goes in `main.js`.
 - Modules that only attach listeners must be imported for side effects in `main.js` (`import './ui/input.js'`), not reached by accident.
+- **Views:** gameplay works from the entity (`e.pos`, `e.vel`, `e.st`, `P`) and talks to its model only through the view contract in `src/views/index.js`: `root` (placement), `sockets` (head, chest, fistR, muzzles), `update`, `glow`, `part`/`detach` and a few per-type verbs. ESLint makes reading model internals (`m.legs`, `m.armorM`, `hero.head`…) outside `src/views/` an error. New visual behaviour goes into the view as a method; gameplay calls it where the event happens.
 - **Moving code between files:** use `node tools/relink.cjs . src/main.js moves.json` (see the header of that file). It moves whole statements and recomputes every file's imports/exports from scope analysis, so nothing is guessed from names. Then `npm run lint && npm test`.
 
 ## History of the split
-Done in commits: git + Vite → ESLint + smoke test → step 0 (module + `gs`) → step 1 core → step 2 world → step 3 hero/enemies → step 4 powers/UI/`main.js`. Code was moved verbatim (no gameplay changes).
+Done in commits: git + Vite → ESLint + smoke test → step 0 (module + `gs`) → step 1 core → step 2 world → step 3 hero/enemies → step 4 powers/UI/`main.js` → views (phase 1: builders into `src/views/`; phase 2: the contract). Code was moved verbatim and pose code moved into views unchanged (no gameplay changes).
 
 ## Next steps
-1. View interface: gameplay should talk to models through `createView(kind)` → `root`, `sockets` (fist, head, eyes…), `play(action)`, `dismember(part)`, instead of writing joint rotations (`m.legs[0].th.rotation.x = …`) from gameplay code (grab wiggle, thrown flail, Rival poses, ragdolls) and detaching mesh parts in `gore()`.
-2. Tuning file for gameplay-feel numbers (speeds, damage, cooldowns, knockback), maybe with a dev-only slider panel.
-3. Upgrade Three.js r128 → current via npm (colour management / lighting changes; `TOON`, post shader and InstancedMesh colours need checking).
-4. Then GLTF assets via a preloaded asset manifest (url, scale, rotation fix-up — current models face −Z, glTF faces +Z — bone→socket map, clip→action map), with the toon material swapped in. Gore and jet breakup depend on procedural parts (`m.head`, `m.arms`, `m.legs[i].th`, `JETPTS`), so imported models need named parts mapped to those.
+1. Tuning file for gameplay-feel numbers (speeds, damage, cooldowns, knockback), maybe with a dev-only slider panel.
+2. Upgrade Three.js r128 → current via npm (colour management / lighting changes; `TOON`, post shader and InstancedMesh colours need checking).
+3. Then GLTF assets via a preloaded asset manifest (url, scale, rotation fix-up — current models face −Z, glTF faces +Z — bone→socket map, clip→action map), with the toon material swapped in. A GLTF view implements the same contract: `update` maps `e.st`/speed to animation clips, `part`/`detach` hide a limb on the skinned mesh and return a pre-cut limb mesh, and the jet needs its own breakup points instead of `JETPTS`.

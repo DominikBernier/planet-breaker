@@ -20,7 +20,7 @@ function placeSniper(){const cand=gs.buildings.filter(b=>!b.dead&&!b.sniper&&b.n
  for(const[fx,fz]of spots){const i=clamp(Math.round(fx*(b.nx-1)),1,b.nx-2),k=clamp(Math.round(fz*(b.nz-1)),1,b.nz-2);let j=b.ny-1;while(j>=0&&!b.occ[idx(b,i,j,k)])j--;if(j<4)continue;
   const e=spawnEnemy('sniper',toWorld(b,new V3((i-(b.nx-1)/2)*S,(j+1)*S,(k-(b.nz-1)/2)*S),new V3()));e.b=b;e.ci=idx(b,i,j,k);b.sniper=e;e.charge=-rnd(.5,1)-k0*1.1;k0++}}
 function spawnBoss(){for(const m of terrainMeshes)terrCand(m,P.pos,.01);const p=(spawnPoint(38,50)||P.pos.clone().applyAxisAngle(perp(P.pos.clone().normalize()),.4)).clone();p.setLength(p.length()+8);gs.boss=spawnEnemy('rival',p);
- Object.assign(gs.boss,{st:'hover',t:0,orb:rnd(0,6),ramT:3,ballT:7,beamT:12,punchT:5,close:0,icd:0,A:{},hitP:0});
+ Object.assign(gs.boss,{st:'hover',t:0,orb:rnd(0,6),ramT:3,ballT:7,beamT:12,punchT:5,close:0,icd:0,hitP:0});
  $('bossname').textContent='The Rival';$('bossbar').style.display='block';toast('The Rival has arrived','Wear his health down to daze him, then grab him');updateObj()}
 
 // spawn timers: squads, tanks, snipers and jets keep coming
