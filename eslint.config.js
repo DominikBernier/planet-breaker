@@ -5,12 +5,13 @@ export default [
   { ignores: ['node_modules/', 'dist/', 'test-results/', 'playwright-report/'] },
   js.configs.recommended,
   {
-    // the game: an ES module (split into src/ modules next)
-    files: ['game.js'],
+    // the game: ES modules
+    files: ['game.js', 'src/**/*.js'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
-      globals: { ...globals.browser, THREE: 'readonly' },
+      // THREE is imported from src/lib/three.js, not a global, so a missing import is an error
+      globals: globals.browser,
     },
     rules: {
       // errors: things that break (undefined names = missed imports during the split, duplicate keys, ...)
