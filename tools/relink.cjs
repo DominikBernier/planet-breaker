@@ -4,7 +4,7 @@
 //   moves.json: [ { "from": "src/a.js", "to": "src/b.js", "names": ["f","g"], "header": "// optional comment" }, ... ]
 //   Each listed name's whole top-level statement moves (with its leading comments) to the end of `to`.
 //   A statement that also declares names NOT listed is an error. A file left empty is deleted.
-// Kept as-is: `export const x=...` inline exports, and bare side-effect imports (`import './x.js'`).
+// Kept as-is: `export const x=...` inline exports, bare side-effect imports (`import './x.js'`), and imports from packages (`import * as T from 'three'`).
 const fs=require('fs'),path=require('path'),acorn=require('acorn'),es=require('eslint-scope');
 const args=process.argv.slice(2);const DRY=args.includes('--dry');const [ROOT,ENTRY,MOVES]=args.filter(a=>a!=='--dry');
 const root=path.resolve(ROOT);const rel=p=>path.relative(root,p).replace(/\\/g,'/');
@@ -14,9 +14,10 @@ const files=[path.resolve(root,ENTRY)];(function w(d){for(const e of fs.readdirS
 const mods=new Map();// relPath -> {code, bare:[relTarget]}
 for(const f of files){const t=fs.readFileSync(f,'utf8');const a=parse(t);let code=t;const bare=[];const cut=[];
  for(const n of a.body){
-  if(n.type==='ImportDeclaration'){if(!n.specifiers.length)bare.push(rel(path.resolve(path.dirname(f),n.source.value)));cut.push(n)}
+  if(n.type==='ImportDeclaration'){if(!/^[./]/.test(n.source.value))continue; // a package import (e.g. 'three') stays where it is
+   if(!n.specifiers.length)bare.push(rel(path.resolve(path.dirname(f),n.source.value)));cut.push(n)}
   else if(n.type==='ExportNamedDeclaration'&&!n.declaration)cut.push(n)}
- for(const n of cut.sort((x,y)=>y.range[0]-x.range[0])){let e=n.range[1];if(code[e]==='\n')e++;code=code.slice(0,n.range[0])+code.slice(e)}
+ for(const n of cut.sort((x,y)=>y.range[0]-x.range[0])){let e=n.range[1];if(code[e]==='\r')e++;if(code[e]==='\n')e++;code=code.slice(0,n.range[0])+code.slice(e)}
  mods.set(rel(f),{code:code.replace(/^\n+/,''),bare})}
 // 2. moves
 const spansOf=code=>{const a=parse(code);const out=[];let prev=0;for(const st of a.body){let s=prev;const nl=code.indexOf('\n',prev);if(nl!==-1&&nl<st.range[0])s=nl+1;if(out.length)out[out.length-1].end=s;out.push({st,start:s,end:st.range[1]});prev=st.range[1]}

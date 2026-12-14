@@ -18,5 +18,8 @@
     "globals": "^17.15.0",
     "vite": "^8.4.2"
   },
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "three": "0.187.0"
+  }
 }

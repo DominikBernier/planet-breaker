@@ -1,4 +1,4 @@
-import {camera} from './core/renderer.js';
+import {camera,scene} from './core/renderer.js';
 import {P,dirty,gs,items,keys} from './core/state.js';
 import {TUNE} from './core/tuning.js';
 import {$,perp} from './core/util.js';
@@ -14,6 +14,7 @@ import {punch,strike} from './hero/combat.js';
 import {crack,grabProbe,releaseGrab,ripGround,rivalSlam,startGrab,throwHeld,updHold,updThrown} from './hero/grab.js';
 import {dieAt,hurt,showDeath,startDash,updPlayer} from './hero/player.js';
 import {ragdoll} from './hero/ragdoll.js';
+import {THREE} from './lib/three.js';
 import {updOrbs} from './powers/items.js';
 import {ABCD,LZ,abRelease,abStart,laserStart,updAb} from './powers/specials.js';
 import {impP,renderFrame,updMotes,updSparks,updStars} from './render/look.js';
@@ -57,4 +58,4 @@ function loop(now){requestAnimationFrame(loop);const rdt=Math.min(.033,(now-last
  updCamera(rdt);hud();renderFrame(rdt)}
 requestAnimationFrame(loop);
 window.__pb={gs,P,get buildings(){return gs.buildings},get enemies(){return gs.enemies},get pieces(){return gs.pieces},spawnEnemy,spawnPoint,carveAll,items,get state(){return gs.state},get destroyed(){return gs.destroyed},
- setPitch:v=>{gs.pitch=v},spawnJet,abStart,abRelease,get TRAILS(){return TRAILS},laserStart,get LZ(){return LZ},dust,ABCD,gore,GIBS,SPLATS,damageEnemy,jetShatter,WAT,waterR,waterDepth,animHero,get cars(){return gs.cars},DANGER,get edges(){return gs.edges},get walist(){return walist},splash,strike,updDrops,crater,hAt,ripGround,hurt,throwHeld,get LMS(){return gs.LMS},LMDEFS,makeStruct,carvePieces,novaStart,pieceAt,get PB(){return gs.PB},HIP,setHold:h=>{gs.HOLD=h},ragdollEnemy,rivalSlam,punch,get rags(){return gs.rags},camDbg:()=>[camera.up.toArray().map(x=>x.toFixed(2)).join(","),P.intro&&P.intro.to?1:0,camera.position.distanceTo(P.pos).toFixed(1),hero.root.position.distanceTo(P.pos).toFixed(1),camera.fov.toFixed(0)],MENU,get menuK(){return gs.menuK},setMenuK:v=>{gs.menuK=v},ragdoll,get HOLD(){return gs.HOLD},updDust,updAuras,updSparks,get cities(){return cities},get rivers(){return rivers},get bridges(){return gs.bridges},GR,get props(){return gs.props},perp,hero,ret,crack,get grab(){return gs.grab},grabProbe,get thrown(){return gs.thrown},startGrab,releaseGrab,startDash,spectate:(p,t,u)=>{gs.spec=p?{p,t,u}:null},setImp:(t,h,p)=>{gs.impT=t;gs.impHeavy=h;if(p)impP.copy(p)},freeze:v=>{gs.frozen=v},TUNE,cape:()=>({cp,M:hero.sockets.chest.matrixWorld}),updGhosts,updFx,cmap,cinv,solidAt,spawnBoss,placeSniper,spawnSquad,step,hud,updChunks,updCape};
+ setPitch:v=>{gs.pitch=v},spawnJet,abStart,abRelease,get TRAILS(){return TRAILS},laserStart,get LZ(){return LZ},dust,ABCD,gore,GIBS,SPLATS,damageEnemy,jetShatter,WAT,waterR,waterDepth,animHero,get cars(){return gs.cars},DANGER,get edges(){return gs.edges},get walist(){return walist},splash,strike,updDrops,crater,hAt,ripGround,hurt,throwHeld,get LMS(){return gs.LMS},LMDEFS,makeStruct,carvePieces,novaStart,pieceAt,get PB(){return gs.PB},HIP,setHold:h=>{gs.HOLD=h},ragdollEnemy,rivalSlam,punch,get rags(){return gs.rags},camDbg:()=>[camera.up.toArray().map(x=>x.toFixed(2)).join(","),P.intro&&P.intro.to?1:0,camera.position.distanceTo(P.pos).toFixed(1),hero.root.position.distanceTo(P.pos).toFixed(1),camera.fov.toFixed(0)],MENU,get menuK(){return gs.menuK},setMenuK:v=>{gs.menuK=v},ragdoll,get HOLD(){return gs.HOLD},updDust,updAuras,updSparks,get cities(){return cities},get rivers(){return rivers},get bridges(){return gs.bridges},GR,get props(){return gs.props},perp,hero,ret,crack,get grab(){return gs.grab},grabProbe,get thrown(){return gs.thrown},startGrab,releaseGrab,startDash,spectate:(p,t,u)=>{gs.spec=p?{p,t,u}:null},setImp:(t,h,p)=>{gs.impT=t;gs.impHeavy=h;if(p)impP.copy(p)},freeze:v=>{gs.frozen=v},TUNE,THREE,scene,camera,cape:()=>({cp,M:hero.sockets.chest.matrixWorld}),updGhosts,updFx,cmap,cinv,solidAt,spawnBoss,placeSniper,spawnSquad,step,hud,updChunks,updCape};

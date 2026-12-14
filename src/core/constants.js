@@ -24,7 +24,7 @@ const SHELL=TEX.map(t=>{const m=TOON({map:t,roughness:.7});
  m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
 #ifdef USE_INSTANCING
  vec3 lp=(instanceMatrix*vec4(position,1.0)).xyz;vec3 an=abs(normal);
- if(an.y>0.5)vUv=vec2(0.01,0.995);else vUv=(an.x>0.5?lp.zy:lp.xy)*vec2(0.5,${(1/FLOOR).toFixed(3)});
+ if(an.y>0.5)vMapUv=vec2(0.01,0.995);else vMapUv=(an.x>0.5?lp.zy:lp.xy)*vec2(0.5,${(1/FLOOR).toFixed(3)});
 #endif`)};return m});
 const COREM=TOON({roughness:.95,flatShading:true});
 // cracks drawn by the surfaces themselves: a voronoi crack network inside the grab radius,

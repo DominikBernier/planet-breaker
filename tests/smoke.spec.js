@@ -10,7 +10,7 @@ test('game boots and every major system runs without errors', async ({ page }) =
 
   await page.goto('/');
   await expect(page.locator('#ovB')).toBeVisible();
-  await page.waitForFunction(() => window.__pb && window.THREE);
+  await page.waitForFunction(() => window.__pb);
   await page.locator('#ovB').click();
   expect(await page.evaluate(() => document.pointerLockElement), 'Play must not capture the mouse in tests').toBeNull();
 

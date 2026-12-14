@@ -10,16 +10,16 @@ Anime-styled 3D browser game: a superhero on a small spherical planet (radius R=
   - `tests/touch.spec.js` (phone, landscape): touch layout switches on, the jump and punch buttons work.
   - Run both after every change that moves code around.
 - `npm run build` → `dist/`.
-- `window.__pb` exposes test hooks: `freeze(bool)`, `step(dt)`, `gs` (shared state), `TUNE`, `P` (player), `enemies`, `buildings`, `pieces`, `cars`, `spawnEnemy`, `spawnJet`, `spawnBoss`, `spawnSquad`, `placeSniper`, `crater`, `carveAll`, `damageEnemy`, `punch`, `strike`, `hurt`, `startGrab`, `throwHeld`, `startDash`, `abStart`/`abRelease`, `laserStart`, `ABCD` (special cooldowns), `WAT` (water field), `animHero`, etc. `step()` runs the simulation only; visual-only updaters (`animHero`, `updDust`, `updSparks`, `updDrops`, `updFx`) run in the render loop.
+- `window.__pb` exposes test hooks: `freeze(bool)`, `step(dt)`, `gs` (shared state), `TUNE`, `THREE`, `scene`, `camera`, `P` (player), `enemies`, `buildings`, `pieces`, `cars`, `spawnEnemy`, `spawnJet`, `spawnBoss`, `spawnSquad`, `placeSniper`, `crater`, `carveAll`, `damageEnemy`, `punch`, `strike`, `hurt`, `startGrab`, `throwHeld`, `startDash`, `abStart`/`abRelease`, `laserStart`, `ABCD` (special cooldowns), `WAT` (water field), `animHero`, etc. `step()` runs the simulation only; visual-only updaters (`animHero`, `updDust`, `updSparks`, `updDrops`, `updFx`) run in the render loop.
 - Hook gotchas: `spawnEnemy('sniper', pos)` crashes (snipers need a building perch — use `placeSniper()`). `spawnEnemy('rival', pos)` works, but only `spawnBoss()` sets up the full boss fight (timers, HUD bar).
 
-## Code layout (`src/`, ES modules; Three.js r128 still from the CDN via `src/lib/three.js`)
+## Code layout (`src/`, ES modules; Three.js r187 from npm, pinned, imported only via `src/lib/three.js`)
 Section headers inside files still start with `// ----------`.
 
 | File | What's there |
 |---|---|
 | `main.js` | entry: side-effect imports (hud, input, touch), `step(dt)` (the simulation tick), boot, render loop, `window.__pb` |
-| `lib/three.js` | `export const THREE = window.THREE` — the only file to change for the npm upgrade |
+| `lib/three.js` | `THREE` for every module, plus the settings that keep the r128 look: colour management off (with `outputColorSpace = LinearSRGBColorSpace` and light intensities × π in `core/renderer.js`) |
 | `core/state.js` | **`gs`** (shared mutable state, see below), `P` (player), `keys`, `items`, city frame `C`/`E1`/`E2`, `dirty` |
 | `core/util.js` | `V3`/`Q4`, `clamp`, `rnd`, `pick`, `perp`, `orient`, scratch vectors `_v`, `_m`…, `TOUCH`, `$` |
 | `core/renderer.js` | renderer, scene, camera, lights, `TOON()` cel material |
@@ -68,13 +68,16 @@ Section headers inside files still start with `// ----------`.
 - Modules that only attach listeners must be imported for side effects in `main.js` (`import './ui/input.js'`), not reached by accident.
 - **Views:** gameplay works from the entity (`e.pos`, `e.vel`, `e.st`, `P`) and talks to its model only through the view contract in `src/views/index.js`: `root` (placement), `sockets` (head, chest, fistR, muzzles), `update`, `glow`, `part`/`detach` and a few per-type verbs. ESLint makes reading model internals (`m.legs`, `m.armorM`, `hero.head`…) outside `src/views/` an error. New visual behaviour goes into the view as a method; gameplay calls it where the event happens.
 - **Tuning:** a number that changes how the game feels goes in `TUNE` (`core/tuning.js`) and is read where it is used (`TUNE.dash.speed`, never copied into a local at load time), so the panel can change it live. Visual-only numbers (effect sizes, colours) stay in the code.
-- **Moving code between files:** use `node tools/relink.cjs . src/main.js moves.json` (see the header of that file). It moves whole statements and recomputes every file's imports/exports from scope analysis, so nothing is guessed from names. Then `npm run lint && npm test`.
+- **Moving code between files:** use `node tools/relink.cjs . src/main.js moves.json` (see the header of that file; it keeps package imports such as `three` where they are). It moves whole statements and recomputes every file's imports/exports from scope analysis, so nothing is guessed from names. Then `npm run lint && npm test`.
 
 - Not in `TUNE` yet: the Rival's attack damage and timings (`enemies/rival.js`), knockback strengths, gravity `G`, item bonuses. Move them in when you start tuning them.
 
+- **Visual checks:** `node tools/snap.cjs shoot <dir>` renders five fixed scenes deterministically (seeded random, fake clock, headless) from the running dev server; `node tools/snap.cjs diff <dirA> <dirB>` compares two sets and writes diff images. Shoot before and after a rendering change (the GLTF swap, shader edits) to see what moved.
+- **Three.js upgrade (r128 → r187):** checked with snap: colours and lighting match (mean shift 1–4/255). One known difference: water over a freshly made crater shows as blue water in r187 where r128 showed nothing (the water simulation is identical; only the rendering differs). Look at it in play; r187 is probably the correct one. The JS bundle is now ~980 kB (Three.js included instead of the CDN).
+- `tests/touch.spec.js` failed once in 5 runs at "jump button presses jump" (the tap did not register); not reproduced since.
+
 ## History of the split
-Done in commits: git + Vite → ESLint + smoke test → step 0 (module + `gs`) → step 1 core → step 2 world → step 3 hero/enemies → step 4 powers/UI/`main.js` → views (phase 1: builders into `src/views/`; phase 2: the contract) → tuning file. Code was moved verbatim and pose code moved into views unchanged (no gameplay changes).
+Done in commits: git + Vite → ESLint + smoke test → step 0 (module + `gs`) → step 1 core → step 2 world → step 3 hero/enemies → step 4 powers/UI/`main.js` → views (phase 1: builders into `src/views/`; phase 2: the contract) → tuning file → Three.js r187. Code was moved verbatim and pose code moved into views unchanged (no gameplay changes).
 
 ## Next steps
-1. Upgrade Three.js r128 → current via npm (colour management / lighting changes; `TOON`, post shader and InstancedMesh colours need checking).
-2. Then GLTF assets via a preloaded asset manifest (url, scale, rotation fix-up — current models face −Z, glTF faces +Z — bone→socket map, clip→action map), with the toon material swapped in. A GLTF view implements the same contract: `update` maps `e.st`/speed to animation clips, `part`/`detach` hide a limb on the skinned mesh and return a pre-cut limb mesh, and the jet needs its own breakup points instead of `JETPTS`.
+1. GLTF assets via a preloaded asset manifest (url, scale, rotation fix-up — current models face −Z, glTF faces +Z — bone→socket map, clip→action map), with the toon material swapped in. A GLTF view implements the same contract: `update` maps `e.st`/speed to animation clips, `part`/`detach` hide a limb on the skinned mesh and return a pre-cut limb mesh, and the jet needs its own breakup points instead of `JETPTS`.
