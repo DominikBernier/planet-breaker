@@ -1,15 +1,14 @@
-import {abCancel,abRelease,toast} from '../../game.js';
 import {sfx} from '../audio/sound.js';
 import {P,gs} from '../core/state.js';
-import {Q4,V3,clamp,damp,orient,pick,rnd,rndDir} from '../core/util.js';
-import {hurt} from '../enemies/enemy-ragdolls.js';
-import {damageArea} from '../enemies/gore.js';
-import {knockPlayer} from '../enemies/rival.js';
+import {Q4,V3,damp,orient,pick,rnd,rndDir} from '../core/util.js';
 import {burst,chunk,dust} from '../fx/debris.js';
-import {fxRing,fxSphere} from '../fx/effects.js';
+import {fxRing} from '../fx/effects.js';
 import {cancelGrab,dropHeld} from './grab.js';
 import {hero} from './model.js';
+import {hurt} from './player.js';
+import {abCancel,abRelease} from '../powers/specials.js';
 import {impactFrame,sparks,starFlash} from '../render/look.js';
+import {toast} from '../ui/hud.js';
 import {carveAll} from '../world/buildings.js';
 import {launchCar} from '../world/cars.js';
 import {carvePieces} from '../world/pieces.js';
@@ -54,9 +53,4 @@ function ragDrag(up,dt){const tanV=P.vel.clone().addScaledVector(up,-P.vel.dot(u
  if(P.ragD>3.6&&sp>8){P.ragD=0;crater(c,2.6,1.3);knockProps(c,5,12)}}
 function ragPose(up,dt){if(P.ragSkid){orient(hero.root,up,P.ragDir.clone().addScaledVector(up,-P.ragDir.dot(up)).normalize());P.ragA=damp(P.ragA,-1.45,10,dt);hero.root.rotateX(P.ragA+Math.sin(gs.T*25)*.04);hero.root.position.addScaledVector(up,.32);return}
  hero.root.quaternion.multiply(_qr.setFromAxisAngle(P.ragAx,P.ragA));const c=_rgY.set(0,1,0).applyQuaternion(hero.root.quaternion);hero.root.position.addScaledVector(up,1).addScaledVector(c,-1)}
-function eballExplode(p){const up=p.clone().normalize(),hd=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2),d=hd.distanceTo(p);
- carveAll(p,7,.5,null,1.4);knockProps(p,14,22);damageArea(p,8,120);
- sparks(p,90,22,[0xff4fd0,0xffffff,0xc59bff]);starFlash(p,16,0xff9be8,.3);fxSphere(p,9,0xff4fd0,.45,.6);fxRing(p,up,14,0xff9be8,.5,.6);dust(p,6,6,0x8a6aa0);
- impactFrame(p,d<60?1:0);gs.shake=Math.max(gs.shake,clamp(1-d/90,0,1)*.7);sfx('heavy',p);sfx('boom',p);
- if(d<11){hurt(Math.round(30*(1-d/11))+8);knockPlayer(hd.clone().sub(p).normalize().multiplyScalar(44).addScaledVector(P.pos.clone().normalize(),16),.6)}}
 export {_qr,_rgY,ragGround,ragPose,ragSmash,ragdoll,updRag};

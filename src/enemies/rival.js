@@ -1,18 +1,18 @@
-import {toast} from '../../game.js';
 import {sfx} from '../audio/sound.js';
-import {SPH,fxMat} from '../core/constants.js';
+import {ITEMS,SPH,fxMat} from '../core/constants.js';
 import {P,gs} from '../core/state.js';
 import {$,TOUCH,V3,clamp,damp,orient,perp,pick,rnd,rndDir} from '../core/util.js';
-import {capDist,damageEnemy} from './enemies.js';
-import {hurt,ragdollEnemy} from './enemy-ragdolls.js';
-import {bossDie} from './gore.js';
+import {capDist,damageArea,damageEnemy} from './enemies.js';
+import {ragdollEnemy} from './enemy-ragdolls.js';
 import {DUST,burst,chunk,dust,seedPuff} from '../fx/debris.js';
 import {BALLC,BEAMC,atmoTarget,beamFire,converge,fxBeam,fxRing,fxSphere,updBeam} from '../fx/effects.js';
 import {sparkV} from '../hero/model.js';
-import {_nA} from '../hero/player.js';
+import {_nA,hurt} from '../hero/player.js';
 import {ragdoll} from '../hero/ragdoll.js';
 import {THREE} from '../lib/three.js';
+import {grant} from '../powers/items.js';
 import {impactFrame,postU,sparks,starFlash} from '../render/look.js';
+import {toast,updateObj} from '../ui/hud.js';
 import {carveAll,collide} from '../world/buildings.js';
 import {explodeCar,launchCar} from '../world/cars.js';
 import {carvePieces} from '../world/pieces.js';
@@ -131,8 +131,7 @@ function knockSmash(up){const d=P.vel.clone().normalize(),c=P.pos.clone().addSca
  if(n&&P.impCd<=0){P.impCd=.14;hurt(6);starFlash(c,4,0xffffff,.14);sparks(c,20,14,null,d);dust(c,2.5,2);gs.shake=Math.max(gs.shake,.3);gs.hitstop=Math.max(gs.hitstop,.03);sfx('hit',null,.8)}}
 
 // ---------- the Rival's energy ball: menacing charge, then an anime-style swelling explosion that leaves a crater
-gs.atmo=0;gs.atmoT=0;gs.novas=[];const terrainMeshes=[];
-function rumble(k){gs.shake=Math.max(gs.shake,k);if(Math.random()<.06)sfx('rumble',null,.4+k)}
+gs.atmo=0;gs.atmoT=0;gs.novas=[];function rumble(k){gs.shake=Math.max(gs.shake,k);if(Math.random()<.06)sfx('rumble',null,.4+k)}
 function novaStart(p,cy,own){const pal=cy&&cy.c1?cy:null;if(pal)cy=false;const ks=own?own.s:1,up=p.clone().normalize(),C1=pal?pal.c1:cy?0xf0feff:0xfff0fb,C2=pal?pal.c2:cy?0x2fc8ff:0xff4fd0,C3=pal?pal.c3:cy?0x7fe8ff:0xff7fe6;
  const g=new THREE.Group(),core=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:C1,transparent:true,opacity:1})),mid=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:C2,transparent:true,opacity:.75,depthWrite:false})),glow=new THREE.Mesh(SPH,fxMat(C3,.45));
  core.scale.setScalar(.72);glow.scale.setScalar(1.35);g.add(glow,mid,core);g.position.copy(p);gs.world.add(g);
@@ -157,11 +156,12 @@ function updNovas(dt){
   if(nv.t>1.8){gs.world.remove(nv.g);nv.gone=true}}
  gs.novas=gs.novas.filter(n=>!n.gone);
  gs.atmoT-=dt;postU.atmoC.value.lerp(atmoTarget,1-Math.exp(-3*dt));postU.atmo.value=damp(postU.atmo.value,Math.max(gs.atmo,gs.atmoT>0?Math.min(1,gs.atmoT):0),4,dt);gs.atmo=0}
-// direction buckets over terrain vertices so craters only touch nearby vertices
-const BK=.03,NLO=Math.ceil(2*Math.PI/BK);
-function terrCand(m,n,a){const pa=m.geometry.attributes.position,arr=pa.array;let bk=m.userData.bk;
- if(!bk){bk=m.userData.bk=new Map();for(let i=0;i<pa.count;i++){const x=arr[i*3],y=arr[i*3+1],z=arr[i*3+2],l=Math.hypot(x,y,z),k=Math.floor((Math.asin(y/l)+1.5708)/BK)*NLO+Math.floor((Math.atan2(z,x)+Math.PI)/BK);let L=bk.get(k);if(!L)bk.set(k,L=[]);L.push(i)}}
- const lat=Math.asin(clamp(n.y,-1,1)),polar=Math.abs(lat)+a>1.4;
- const lon=Math.atan2(n.z,n.x),da=polar?0:a/Math.cos(Math.abs(lat)+a),la0=Math.floor((lat-a+1.5708)/BK),la1=Math.floor((lat+a+1.5708)/BK),lo0=polar?0:Math.floor((lon-da+Math.PI)/BK),lo1=polar?NLO-1:Math.floor((lon+da+Math.PI)/BK),out=[];
- for(let la=la0;la<=la1;la++)for(let lo=lo0;lo<=lo1;lo++){const L=bk.get(la*NLO+((lo%NLO)+NLO)%NLO);if(L)for(const i of L)out.push(i)}return out}
-export {knockPlayer,knockSmash,novaStart,pfxOff,rivalArmored,rivalKnock,rumble,terrCand,terrainMeshes,updNovas,updRival};
+function bossDie(e){e.dead=true;gs.world.remove(e.m.root);pfxOff(e);if(e.ball)gs.world.remove(e.ball);if(e.orbB)gs.world.remove(e.orbB);if(e.beam)gs.world.remove(e.beam.outer,e.beam.core,e.beam.head);const up=e.pos.clone().normalize(),c=e.pos.clone().addScaledVector(up,4);
+ burst(c,0x564861,40,1.1,16);sparks(c,80,30);starFlash(c,24,0xffc48a,.4);impactFrame(c,1);dust(c,8,6,0x4a4440);sfx('boom');burst(c,0xff8a3c,20,.8,14);fxSphere(c,10,0xff8a3c,.6,.7);gs.shake=.8;gs.boss=null;gs.bossDone=true;
+ $('bossbar').style.display='none';grant(pick(ITEMS));gs.clearT=2.5;updateObj()}
+function eballExplode(p){const up=p.clone().normalize(),hd=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2),d=hd.distanceTo(p);
+ carveAll(p,7,.5,null,1.4);knockProps(p,14,22);damageArea(p,8,120);
+ sparks(p,90,22,[0xff4fd0,0xffffff,0xc59bff]);starFlash(p,16,0xff9be8,.3);fxSphere(p,9,0xff4fd0,.45,.6);fxRing(p,up,14,0xff9be8,.5,.6);dust(p,6,6,0x8a6aa0);
+ impactFrame(p,d<60?1:0);gs.shake=Math.max(gs.shake,clamp(1-d/90,0,1)*.7);sfx('heavy',p);sfx('boom',p);
+ if(d<11){hurt(Math.round(30*(1-d/11))+8);knockPlayer(hd.clone().sub(p).normalize().multiplyScalar(44).addScaledVector(P.pos.clone().normalize(),16),.6)}}
+export {bossDie,knockPlayer,knockSmash,novaStart,pfxOff,rivalArmored,rivalKnock,rumble,updNovas,updRival};

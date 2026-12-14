@@ -1,15 +1,14 @@
-import {splat} from '../enemies/gore.js';
-import {terrCand,terrainMeshes} from '../enemies/rival.js';
-import {fxRing} from '../fx/effects.js';
 import {sfx} from '../audio/sound.js';
 import {G,R} from '../core/constants.js';
 import {TOON,scene} from '../core/renderer.js';
 import {gs} from '../core/state.js';
 import {V3,ZERO,_c,_o,_v,clamp,pick,rnd,rndDir} from '../core/util.js';
+import {splat} from '../enemies/gore.js';
 import {dust} from '../fx/debris.js';
+import {fxRing} from '../fx/effects.js';
 import {THREE} from '../lib/three.js';
 import {addDanger,launchCar} from './cars.js';
-import {GDX,GDY,GDZ,GR,HH,HMAP,HMASK,HW,_hn,hAt,stamp} from './terrain.js';
+import {GDX,GDY,GDZ,GR,HH,HMAP,HMASK,HW,_hn,hAt,stamp,terrCand,terrainMeshes} from './terrain.js';
 // ---------- water: a depth field on the height-map grid. it flows downhill cell to cell, rivers refill to their level,
 // so craters near water flood, blasts throw it out and it rushes back in
 const WL=-.85,WAT=new Float32Array(HW*HH),WSRC=new Uint8Array(HW*HH),WACT=new Uint8Array(HW*HH);let walist=[],wAcc=0,WT=[];const WTS=24,WNX=HW/WTS,WNY=Math.ceil(HH/WTS);

@@ -1,21 +1,24 @@
-import {joy} from '../../game.js';
 import {sfx} from '../audio/sound.js';
 import {G,R,SPH,fxMat} from '../core/constants.js';
 import {scene} from '../core/renderer.js';
 import {P,gs,items,keys} from '../core/state.js';
-import {V3,clamp,damp,orient,pick,rnd,rndDir} from '../core/util.js';
+import {$,V3,clamp,damp,orient,pick,rnd,rndDir} from '../core/util.js';
 import {capDist} from '../enemies/enemies.js';
-import {hurt,ragdollEnemy,strike} from '../enemies/enemy-ragdolls.js';
-import {bossDie,spawnBoss} from '../enemies/gore.js';
+import {ragdollEnemy} from '../enemies/enemy-ragdolls.js';
 import {fireBlast} from '../enemies/jets.js';
-import {knockSmash,rivalArmored,rivalKnock} from '../enemies/rival.js';
+import {bossDie,knockSmash,rivalArmored,rivalKnock} from '../enemies/rival.js';
+import {spawnBoss} from '../enemies/spawn.js';
 import {burst,chunk,dust} from '../fx/debris.js';
 import {fxRing,fxSphere} from '../fx/effects.js';
-import {bigHeld,enemySlam,heldBlast,updGrab} from './grab.js';
+import {strike} from './combat.js';
+import {bigHeld,cancelGrab,dropHeld,enemySlam,heldBlast,updGrab} from './grab.js';
 import {FISTG,camDir,hero,runSpeed,sparkV,spawnGhost} from './model.js';
-import {ragGround,ragPose,ragSmash,updRag} from './ragdoll.js';
+import {ragGround,ragPose,ragSmash,ragdoll,updRag} from './ragdoll.js';
 import {THREE} from '../lib/three.js';
+import {abCancel} from '../powers/specials.js';
 import {impactFrame,sparks,starFlash} from '../render/look.js';
+import {overlay} from '../ui/hud.js';
+import {joy} from '../ui/touch.js';
 import {carveAll,collide} from '../world/buildings.js';
 import {explodeCar,launchCar} from '../world/cars.js';
 import {carvePieces} from '../world/pieces.js';
@@ -127,4 +130,13 @@ function dashSmash(up){
  if(n&&bigHeld()){heldBlast(c.clone().addScaledVector(P.dashDir,1.5),false);return}
  if(n){if(P.dashT<.09&&P.dashTot<3)P.dashT=.09;
   if(P.impCd<=0){P.impCd=.14;impactFrame(c,0);starFlash(c,r*2.2,0xffffff,.14);sparks(c,26,18,null,P.dashDir);dust(c,2.5,2);gs.shake=Math.max(gs.shake,.3);gs.hitstop=Math.max(gs.hitstop,.03);sfx('hit',null,.8)}}}
-export {FIRE,_nA,fireAt,flySpeed,heatTrail,land,meteorStrike,startDash,updPlayer};
+
+// ---------- taking damage and dying
+function hurt(d){if(gs.state!=='play')return;P.hp-=d;sfx('hurt',null,.6);gs.shake=Math.max(gs.shake,.2);$('hurt').style.opacity=.7;setTimeout(()=>$('hurt').style.opacity=0,110);
+ if(P.hp<=0){P.hp=0;gs.state='dying';dieT=0;dieAt=performance.now();gs.HOLD&&gs.HOLD.kind!=='rival'&&dropHeld();if(gs.grab)cancelGrab();abCancel();
+  if(!P.rag){const pu=P.pos.clone().normalize();let d=P.vel.clone().addScaledVector(pu,-P.vel.dot(pu));if(d.lengthSq()<1)d=P.fwd.clone().negate();d.normalize();ragdoll(d.multiplyScalar(26).addScaledVector(pu,12))}
+  $('death').classList.add('on');sfx('heavy',null,1);return}}
+let dieT=0,dieAt=0;
+function showDeath(){gs.state='dead';if(document.exitPointerLock)document.exitPointerLock();{
+  overlay('Run over',`You razed ${gs.destroyed} buildings and picked up ${Object.values(items).reduce((a,b)=>a+b,0)} items.`,'Try again',false)}}
+export {FIRE,_nA,dieAt,fireAt,flySpeed,heatTrail,hurt,land,meteorStrike,showDeath,startDash,updPlayer};

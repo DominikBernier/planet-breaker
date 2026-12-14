@@ -6,7 +6,7 @@ export default [
   js.configs.recommended,
   {
     // the game: ES modules
-    files: ['game.js', 'src/**/*.js'],
+    files: ['src/**/*.js'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
@@ -20,6 +20,10 @@ export default [
       'no-useless-assignment': 'warn',
       'no-empty': ['warn', { allowEmptyCatch: true }],
     },
+  },
+  {
+    files: ['tools/**/*.cjs'],
+    languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs', globals: globals.node },
   },
   {
     files: ['eslint.config.js', 'playwright.config.js', 'tests/**/*.js'],

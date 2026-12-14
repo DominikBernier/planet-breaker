@@ -1,9 +1,9 @@
-import {GR} from '../world/terrain.js';
 import {G,SHARD} from '../core/constants.js';
 import {TOON,scene} from '../core/renderer.js';
 import {gs} from '../core/state.js';
 import {V3,ZERO,_c,_o,_v,pick,rnd,rndDir} from '../core/util.js';
 import {THREE} from '../lib/three.js';
+import {GR} from '../world/terrain.js';
 // ---------- debris: irregular shards in one instanced mesh, plus dust puffs
 const CHN=3000,chunkMesh=new THREE.InstancedMesh(SHARD,TOON({roughness:.85,flatShading:true}),CHN);
 chunkMesh.frustumCulled=false;scene.add(chunkMesh);

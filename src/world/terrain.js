@@ -25,4 +25,15 @@ gs.bridges=[];const _gA=new V3(),_gB=new V3();
 function GR(p){let g=R+hAt(p);if(gs.bridges.length){for(const b of gs.bridges){if(b.c.distanceToSquared(p)>b.r2)continue;
  for(let i=1;i<b.wp.length;i++){const a=b.wp[i-1],c=b.wp[i],ab=_v2.subVectors(c,a),t=clamp(_w.subVectors(p,a).dot(ab)/ab.lengthSq(),0,1);
   if(_gB.copy(a).addScaledVector(ab,t).distanceTo(p)<RW/2+1&&p.length()>R-.6){g=Math.max(g,R+.08);break}}}}return g}
-export {GDX,GDY,GDZ,GR,HH,HMAP,HMASK,HW,_hn,hAt,makeRock,maskAt,stamp};
+
+// terrain meshes, and lookup buckets so craters only touch nearby vertices
+const terrainMeshes=[];
+// direction buckets over terrain vertices so craters only touch nearby vertices
+const BK=.03,NLO=Math.ceil(2*Math.PI/BK);
+function terrCand(m,n,a){const pa=m.geometry.attributes.position,arr=pa.array;let bk=m.userData.bk;
+ if(!bk){bk=m.userData.bk=new Map();for(let i=0;i<pa.count;i++){const x=arr[i*3],y=arr[i*3+1],z=arr[i*3+2],l=Math.hypot(x,y,z),k=Math.floor((Math.asin(y/l)+1.5708)/BK)*NLO+Math.floor((Math.atan2(z,x)+Math.PI)/BK);let L=bk.get(k);if(!L)bk.set(k,L=[]);L.push(i)}}
+ const lat=Math.asin(clamp(n.y,-1,1)),polar=Math.abs(lat)+a>1.4;
+ const lon=Math.atan2(n.z,n.x),da=polar?0:a/Math.cos(Math.abs(lat)+a),la0=Math.floor((lat-a+1.5708)/BK),la1=Math.floor((lat+a+1.5708)/BK),lo0=polar?0:Math.floor((lon-da+Math.PI)/BK),lo1=polar?NLO-1:Math.floor((lon+da+Math.PI)/BK),out=[];
+ for(let la=la0;la<=la1;la++)for(let lo=lo0;lo<=lo1;lo++){const L=bk.get(la*NLO+((lo%NLO)+NLO)%NLO);if(L)for(const i of L)out.push(i)}return out}
+const craters=[];
+export {GDX,GDY,GDZ,GR,HH,HMAP,HMASK,HW,_hn,craters,hAt,makeRock,maskAt,stamp,terrCand,terrainMeshes};

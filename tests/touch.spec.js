@@ -1,0 +1,38 @@
+// Touch smoke test: a phone in landscape. Checks the touch layout switches on and the
+// on-screen buttons drive the game (tapping, not the __pb hooks), with no page or console errors.
+import { test, expect } from '@playwright/test';
+
+test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+test('touch controls boot and work without errors', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+
+  await page.goto('/');
+  await expect(page.locator('body')).toHaveClass(/touch/);
+  await page.locator('#ovB').tap();
+  // fast-forward the intro flight (software rendering is too slow to sit through it in real time)
+  await page.evaluate(() => { const pb = window.__pb; pb.freeze(true); for (let i = 0; i < 3000 && pb.P.intro; i++) pb.step(1 / 60); pb.freeze(false); });
+  expect(await page.evaluate(() => !!window.__pb.P.intro)).toBe(false);
+  await page.waitForTimeout(500);
+
+  // jump: the jump handler runs (spaceT resets) and the hero takes off (jump count goes up)
+  await page.evaluate(() => { window.__pb.P.spaceT = 9; });
+  await page.locator('#touch [data-a=jump]').tap();
+  await page.waitForTimeout(100);
+  const j = await page.evaluate(() => ({ spaceT: window.__pb.P.spaceT, jumps: window.__pb.P.jumps }));
+  expect(j.spaceT, 'jump button presses jump').toBeLessThan(1);
+  expect(j.jumps, 'hero jumped').toBeGreaterThan(0);
+
+  // punch: the combo timer resets when a punch is thrown
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => { window.__pb.P.punchT = 9; });
+  await page.locator('#touch [data-a=punch]').tap();
+  await page.waitForTimeout(100);
+  expect(await page.evaluate(() => window.__pb.P.punchT), 'punch button punches').toBeLessThan(1);
+
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'test-results/touch-end.png' });
+  expect(errors, errors.join('\n')).toEqual([]);
+});

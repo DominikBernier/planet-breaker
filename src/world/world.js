@@ -1,21 +1,19 @@
-import {updateObj} from '../../game.js';
-import {BLEED,GIBS,SPLATS} from '../enemies/gore.js';
-import {TRAILS} from '../enemies/jets.js';
-import {terrainMeshes} from '../enemies/rival.js';
-import {craters} from '../hero/grab.js';
 import {BOXG,CRK,CYL,R,RW,S,addCracks} from '../core/constants.js';
 import {TOON,scene} from '../core/renderer.js';
 import {C,E1,E2,P,dirty,gs} from '../core/state.js';
 import {$,V3,clamp,orient,perp,pick,ri,rnd,rndDir} from '../core/util.js';
+import {BLEED,GIBS,SPLATS} from '../enemies/gore.js';
+import {TRAILS} from '../enemies/jets.js';
 import {CH,DUST} from '../fx/debris.js';
 import {THREE} from '../lib/three.js';
+import {updateObj} from '../ui/hud.js';
 import {cellCount,makeBuilding} from './buildings.js';
 import {DANGER,makeCar} from './cars.js';
 import {addPropW,footRelief,lmBuild,lmSites} from './landmarks.js';
 import {cinv,cmap,quadGrid} from './mapping.js';
 import {addProp,initProps} from './props.js';
 import {along,along3,cityRoads,disc3,line,linkEdge,nearestSeg,ribbon3,ringR,roadDist,subdiv} from './roads.js';
-import {GDX,GDY,GDZ,GR,HH,HMAP,HMASK,HW,hAt,makeRock,maskAt,stamp} from './terrain.js';
+import {GDX,GDY,GDZ,GR,HH,HMAP,HMASK,HW,craters,hAt,makeRock,maskAt,stamp,terrainMeshes} from './terrain.js';
 import {initWater} from './water.js';
 // ---------- world
 const CNAMES=['Metro','Coralton','Vesper Reach','Lumen Bay'];let cities=[],rivers=[],forests=[];

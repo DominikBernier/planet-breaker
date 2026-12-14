@@ -1,4 +1,3 @@
-import {MENU} from '../../game.js';
 import {sfx} from '../audio/sound.js';
 import {DISC,RINGG,SPH,fxMat,mat} from '../core/constants.js';
 import {GRAD,TOON,scene} from '../core/renderer.js';
@@ -9,6 +8,7 @@ import {fxBeam,fxRing} from '../fx/effects.js';
 import {flySpeed} from './player.js';
 import {THREE} from '../lib/three.js';
 import {SPK,SPN,spMesh,sparks,starFlash} from '../render/look.js';
+import {MENU} from '../ui/title.js';
 import {carve} from '../world/buildings.js';
 import {GR} from '../world/terrain.js';
 // ---------- hero model

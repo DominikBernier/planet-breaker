@@ -1,0 +1,30 @@
+import {R} from '../core/constants.js';
+import {camera,sun} from '../core/renderer.js';
+import {P,gs} from '../core/state.js';
+import {V3,_v,clamp,damp,rndDir} from '../core/util.js';
+import {postU} from '../render/look.js';
+import {menuCam} from './title.js';
+import {solidAt} from '../world/buildings.js';
+import {GR} from '../world/terrain.js';
+import {waterR} from '../world/water.js';
+// ---------- camera: over the right shoulder, pulled in when a wall is behind
+function updCamera(dt){
+ const up=P.pos.clone().normalize(),r=new V3().crossVectors(P.fwd,up).normalize(),dir=P.fwd.clone().applyAxisAngle(r,gs.pitch);
+ const head=P.pos.clone().addScaledVector(up,2.5),sh=head.clone().addScaledVector(r,1.7);
+ if(!P.rag&&solidAt(sh))sh.copy(head);
+ const maxD=(P.fly?(P.dashT>0?13:12):10.5)+(P.ab?6*Math.min(1,P.ab.t/1.2):0)+(gs.PB&&gs.PB.fade<0?5:0);let want=maxD;for(let t=.5;t<=maxD;t+=.5){_v.copy(sh).addScaledVector(dir,-t);if(_v.length()<Math.max(GR(_v),waterR(_v))+.5||(!P.rag&&solidAt(_v))){want=Math.max(P.rag?3:.9,t-.7);break}}
+ gs.camDist=gs.snapCam?want:damp(gs.camDist,want,want<gs.camDist?(P.rag?6:30):(P.ab||gs.PB?2.5:5),dt);
+ const cpos=sh.clone().addScaledVector(dir,-gs.camDist);
+ if(gs.snapCam){camera.position.copy(cpos);gs.snapCam=false}else camera.position.lerp(cpos,1-Math.exp(-Math.max(P.dashT>0?7:22,P.vel.length()/4)*dt));
+ const fovT=70+(P.fly?5:0)+(P.dashT>0?(P.fly?28:13):0);camera.fov=damp(camera.fov,fovT,P.dashT>0?14:4,dt);camera.near=.45+3.5*spaceAlt();postU.near.value=camera.near;camera.updateProjectionMatrix();
+ if(gs.shake>0){camera.position.add(rndDir().multiplyScalar(gs.shake*.5));gs.shake=Math.max(0,gs.shake-dt)}
+ camera.up.copy(up);camera.lookAt(sh.addScaledVector(dir,16));
+ sun.position.copy(P.pos).addScaledVector(up,120).addScaledVector(r,70).addScaledVector(P.fwd,-30);sun.target.position.copy(P.pos);sun.target.updateMatrixWorld();
+ if(P.intro&&P.intro.to){const I=P.intro,to=I.to,u=P.pos.clone().normalize(),sd=new V3().crossVectors(to,u).normalize(),k=clamp((I.t-.2)/.6,0,1);
+  const cp2=P.pos.clone().addScaledVector(to,-(2+1*k)).addScaledVector(u,.5+.3*k).addScaledVector(sd,3.2);camera.position.copy(cp2);const tf=to.clone().addScaledVector(u,-to.dot(u));camera.up.copy(tf.lengthSq()>.01?tf.normalize().lerp(u,.25):P.fwd).normalize();camera.lookAt(P.pos.clone().addScaledVector(to,3+9*k));
+  camera.fov=66+10*k;camera.updateProjectionMatrix();gs.snapCam=true}
+ if(gs.menuK>0){if(gs.state!=='start')gs.snapCam=true;menuCam(P.intro?camera.fov:fovT)}
+ if(gs.spec){camera.position.copy(gs.spec.p);camera.up.copy(gs.spec.u||gs.spec.p).normalize();camera.lookAt(gs.spec.t)}}
+
+const spaceAlt=()=>{const a=clamp((camera.position.length()-R-70)/170,0,1);return a*a*(3-2*a)};
+export {spaceAlt,updCamera};

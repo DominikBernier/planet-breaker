@@ -1,9 +1,10 @@
-import {ORIG,spaceAlt} from '../../game.js';
 import {BOXG,G,R,S} from '../core/constants.js';
 import {TOON,camera,renderer,scene,sun} from '../core/renderer.js';
 import {P,gs} from '../core/state.js';
 import {Q4,TOUCH,V3,ZAX,ZERO,_c,_o,_v,clamp,pick,rnd,rndDir} from '../core/util.js';
 import {THREE} from '../lib/three.js';
+import {spaceAlt} from '../ui/camera.js';
+import {ORIG} from '../ui/title.js';
 // ---------- look: soft cel-shading, ink outlines, alien dusk atmosphere, anime impact frames
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PR=TOUCH?Math.min(devicePixelRatio,1.15):Math.min(Math.max(devicePixelRatio,1.25),2);

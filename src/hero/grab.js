@@ -1,20 +1,21 @@
-import {spawnOrb,toast} from '../../game.js';
 import {sfx} from '../audio/sound.js';
 import {CELLG,CRK,G,R,S,cmat} from '../core/constants.js';
 import {scene} from '../core/renderer.js';
 import {P,dirty,gs} from '../core/state.js';
 import {Q4,V3,_c,_m,_o,_q,_v,clamp,damp,orient,perp,pick,rnd,rndDir} from '../core/util.js';
-import {capDist,damageEnemy} from '../enemies/enemies.js';
+import {capDist,damageArea,damageEnemy} from '../enemies/enemies.js';
 import {ragShock} from '../enemies/enemy-ragdolls.js';
-import {bossDie,damageArea,gore,unflash} from '../enemies/gore.js';
+import {gore,unflash} from '../enemies/gore.js';
 import {fireBlast} from '../enemies/jets.js';
-import {knockPlayer,pfxOff} from '../enemies/rival.js';
+import {bossDie,knockPlayer,pfxOff} from '../enemies/rival.js';
 import {burst,chunk,dust} from '../fx/debris.js';
 import {fxRing,fxSphere} from '../fx/effects.js';
 import {camDir,hero} from './model.js';
 import {FIRE,fireAt,heatTrail,land,meteorStrike} from './player.js';
 import {THREE} from '../lib/three.js';
+import {spawnOrb} from '../powers/items.js';
 import {impactFrame,sparks,starFlash} from '../render/look.js';
+import {toast} from '../ui/hud.js';
 import {_L,carveAll,cellRange,idx,lcell,removeCell,solidAt,toLocal,toWorld} from '../world/buildings.js';
 import {explodeCar,launchCar} from '../world/cars.js';
 import {carvePieces,pieceAt,shatterHeld} from '../world/pieces.js';
@@ -22,8 +23,7 @@ import {knockProps} from '../world/props.js';
 import {GR} from '../world/terrain.js';
 import {crater,splash,waterDepth} from '../world/water.js';
 // ---------- grab and throw
-gs.HOLD=null;gs.grab=null;gs.thrown=[];const craters=[];
-function grabProbe(){const up=P.pos.clone().normalize(),dir=camDir(),chest=P.pos.clone().addScaledVector(up,1.35),pp=chest.clone().addScaledVector(dir,2.6);
+gs.HOLD=null;gs.grab=null;gs.thrown=[];function grabProbe(){const up=P.pos.clone().normalize(),dir=camDir(),chest=P.pos.clone().addScaledVector(up,1.35),pp=chest.clone().addScaledVector(dir,2.6);
  let best=null,bd=2.8;for(const e of gs.enemies){if(e.ko||e.held||e.thrown||e.type==='boss'||(e.type==='rival'&&e.st!=='dazed'))continue;const er=e.type==='rival'?4.2:e.type==='jet'?5.5:2.8;if(capDist(e,pp)>er)continue;const d=capDist(e,pp);if(d<bd||e.type==='rival'){bd=d;best=e}}
  if(best)return{k:'enemy',e:best};
  for(const c of gs.cars)if(!c.dead&&!c.fly&&!c.held&&c.g.position.distanceTo(pp)<3.4)return{k:'car',c};
@@ -194,4 +194,4 @@ function throwImpact(t,p){if(waterDepth(p)>.4&&!(t.heat>.3))splash(p.clone(),cla
  if(chunkK&&p.length()<GR(p)+1.2){crater(p.clone().setLength(GR(p)),r*.95,r*.5);if(big){fxRing(p.clone().addScaledVector(up,.3),up,r*4,0xffffff,.55,.6);dust(p,r*1.6,6)}}if(t.kind!=='rival')damageArea(p,r*1.25,t.dmg);knockProps(p,r*2,10+r*3,dir);
  sparks(p,20+r*10,12+r*2.5);starFlash(p,r*2.6,0xffc48a,.22);dust(p,r*1.1,2+Math.floor(r/2));fxRing(p,up,r*2.2,0xffd9b8,.45,.5);fxSphere(p,r*1.2,0xffb36b,.25,.45);
  const d=p.distanceTo(P.pos);impactFrame(p,big&&d<120?1:0);gs.hitstop=Math.max(gs.hitstop,big?.1:.04);gs.shake=Math.max(gs.shake,clamp(1-d/90,0,1)*(.25+r*.07)*(t.kind==='enemy'?.3:1));sfx(big?'heavy':'boom',p)}
-export {bigHeld,cancelGrab,crack,craters,dropHeld,enemySlam,grabProbe,grabRad,heldBlast,releaseGrab,ripGround,rivalSlam,startGrab,throwHeld,updGrab,updHold,updThrown};
+export {bigHeld,cancelGrab,crack,dropHeld,enemySlam,grabProbe,grabRad,heldBlast,releaseGrab,ripGround,rivalSlam,startGrab,throwHeld,updGrab,updHold,updThrown};
