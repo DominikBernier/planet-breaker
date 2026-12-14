@@ -24,7 +24,7 @@ import {MENU,menuPose} from './ui/title.js';
 import {autoCamStep} from './ui/touch.js';
 import {HIP,animHero,cp,hero,placeHero,ret,updAuras,updCape,updGhosts} from './views/hero.js';
 import {carveAll,solidAt,structural} from './world/buildings.js';
-import {DANGER,carsFromMeshes,updCars} from './world/cars.js';
+import {DANGER,updCars} from './world/cars.js';
 import {LMDEFS,cityName,makeStruct} from './world/landmarks.js';
 import {cinv,cmap} from './world/mapping.js';
 import {carvePieces,pieceAt,updPieces} from './world/pieces.js';
@@ -41,7 +41,7 @@ if(import.meta.env.DEV)import('./ui/tune-panel.js'); // dev-only tuning sliders,
 
 function step(dt){
  gs.T+=dt;autoCamStep(dt);gs.yaw+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*2.2*dt;
- updPlayer(dt);placeHero(dt);updAb(dt);updHold(dt);updThrown(dt);carsFromMeshes();updEnemies(dt);updTrails(dt);updWater(dt);updRags(dt);updGibs(dt);updProjs(dt);updPieces(dt);
+ updPlayer(dt);placeHero(dt);updAb(dt);updHold(dt);updThrown(dt);updEnemies(dt);updTrails(dt);updWater(dt);updRags(dt);updGibs(dt);updProjs(dt);updPieces(dt);
  for(const b of dirty)structural(b);dirty.clear();
  updCars(dt);updProps(dt);updNovas(dt);updConverge(dt);updOrbs(dt);updSpawns(dt);
  if(gs.clearT>0){gs.clearT-=dt;if(gs.clearT<=0){gs.state='clear';if(document.exitPointerLock)document.exitPointerLock();

@@ -49,8 +49,7 @@ function updCar(c,dt){
   c.s-=c.e.len;if(opts.length){const o=pick(opts);c.e=o.x;c.fwd=o.f}else{c.fwd=!c.fwd;c.s=0}}
  placeCar(c,dt)}
 // cars being grabbed, held or thrown: grab.js moves their meshes for now, so copy that back into the data
-function carsFromMeshes(){for(const c of gs.cars)if(!c.dead&&(c.held||c.thrown||c.grabbed))c.view.readBack(c)}
 function launchCar(c,dir){if(c.fly||c.dead)return;c.fly=true;c.t=0;const up=c.pos.clone().normalize();c.vel.copy(dir).multiplyScalar(20).addScaledVector(up,12);c.spin.set(rnd(-6,6),0,rnd(-6,6))}
 function explodeCar(c){if(c.dead)return;c.dead=true;c.view.hide();const p=c.pos.clone();sparks(p,30,18,[0xffb36b,0xfff1a8,0xff6a3c]);starFlash(p,7,0xffa060,.2);knockProps(p,8,18);
  burst(p,c.col,10,.6,9);burst(p,0xff8a3c,6,.5,8);dust(p,3,3,0x4a4440);sfx('boom',p);fxSphere(p,4,0xff8a3c,.35,.6);damageArea(p,5,60,{player:12});gs.shake=Math.max(gs.shake,clamp(1-p.distanceTo(P.pos)/40,0,1)*.4)}
-export {DANGER,addDanger,carsFromMeshes,explodeCar,launchCar,makeCar,updCars};
+export {DANGER,addDanger,explodeCar,launchCar,makeCar,updCars};

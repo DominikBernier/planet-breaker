@@ -3,7 +3,7 @@ import {CELLG,CRK,G,R,S,cmat} from '../core/constants.js';
 import {scene} from '../core/renderer.js';
 import {P,dirty,gs} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
-import {Q4,V3,_c,_m,_o,_q,_v,clamp,damp,orient,perp,pick,rnd,rndDir} from '../core/util.js';
+import {Q4,V3,_c,_m,_o,_q,_v,basis,clamp,damp,perp,pick,rnd,rndDir} from '../core/util.js';
 import {capDist,damageArea,damageEnemy} from '../enemies/enemies.js';
 import {ragShock} from '../enemies/enemy-ragdolls.js';
 import {gore,unflash} from '../enemies/gore.js';
@@ -16,7 +16,8 @@ import {THREE} from '../lib/three.js';
 import {spawnOrb} from '../powers/items.js';
 import {impactFrame,sparks,starFlash} from '../render/look.js';
 import {toast} from '../ui/hud.js';
-import {camDir,hero} from '../views/hero.js';
+import {camDir} from '../views/hero.js';
+import {moveModel,syncHeldView} from '../views/movers.js';
 import {_L,carveAll,cellRange,idx,lcell,removeCell,solidAt,toLocal,toWorld} from '../world/buildings.js';
 import {explodeCar,launchCar} from '../world/cars.js';
 import {carvePieces,pieceAt,shatterHeld} from '../world/pieces.js';
@@ -74,9 +75,9 @@ function updGrab(dt){if(!gs.grab){P.gcharge=0;return}const g=gs.grab,up=P.pos.cl
  if(g.k==='tank'||g.k==='car'){const o=g.k==='tank'?g.e:g.c;
   if((g.k==='tank'&&(o.dead||o.ko))||(g.k==='car'&&o.dead)){cancelGrab();return}
   g.p=(g.k==='tank'?o.pos.clone().addScaledVector(o.pos.clone().normalize(),1.6):o.pos.clone().addScaledVector(up,.7));
-  const obj=g.k==='tank'?o.m.root:o.view.root;obj.position.copy(g.k==='tank'?o.pos:obj.position).add(rndDir().multiplyScalar(.06+.1*P.gcharge));
+  const jit=rndDir().multiplyScalar(.06+.1*P.gcharge);if(g.k==='tank'){g.jp=o.pos.clone().add(jit);moveModel(o.m.root,g.jp)}else{o.pos.add(jit);o.view.sync(o)}
   const st=Math.floor(P.gcharge*3);if(st>g.stage){g.stage=st;sparks(g.p,10,8);dust(g.p.clone().setLength(R+.3),1.5,1);gs.shake=Math.max(gs.shake,.12);P.jolt=.12;sfx('hit',null,.4)}
-  if(P.gcharge>=1){const k=g.k;gs.grab=null;P.gcharge=0;o.grabbed=false;pickUp(k==='tank'?{k:'enemy',e:o}:{k:'car',c:o});gs.HOLD.anim=0;gs.HOLD.start=obj.position.clone();gs.HOLD.s0=1;impactFrame(g.p,0)}
+  if(P.gcharge>=1){const k=g.k;gs.grab=null;P.gcharge=0;o.grabbed=false;pickUp(k==='tank'?{k:'enemy',e:o}:{k:'car',c:o});gs.HOLD.anim=0;gs.HOLD.start=(k==='tank'?g.jp:o.pos).clone();gs.HOLD.s0=1;impactFrame(g.p,0)}
   return}
  if(P.gcharge>=1){g.full=(g.full||0)+dt;if(g.full>.12){releaseGrab();return}}
  const st=Math.floor(P.gcharge*4),rad=grabRad();
@@ -91,9 +92,9 @@ function updGrab(dt){if(!gs.grab){P.gcharge=0;return}const g=gs.grab,up=P.pos.cl
   else dust(g.surf.clone().addScaledVector(rndDir().addScaledVector(g.n,0).normalize(),rad*.8),1,1)}}
 function pickUp(g){const up=P.pos.clone().normalize();P.throwT=9;
  if(g.k==='enemy'){const e=g.e;e.held=true;e.vel.set(0,0,0);if(e.laser){gs.world.remove(e.laser);e.laser=null}if(e.b){e.b.sniper=null;e.b=null}
-  if(e.type!=='rival')unflash(e);const tank=e.type==='tank'||e.type==='armor'||e.type==='jet';gs.HOLD={kind:'enemy',e,obj:e.m.root,lift:e.type==='jet'?4.6:tank?3.6:2.9,impactR:e.type==='jet'?6:tank?5:2.4,dmg:tank?160:50,col:e.d.armor}}
- else{const c=g.c;c.held=true;gs.HOLD={kind:'car',c,obj:c.view.root,lift:3.1,impactR:4,dmg:90,col:c.col}}
- sparks(gs.HOLD.obj.position.clone(),10,8);sfx('pickup')}
+  if(e.type!=='rival')unflash(e);const tank=e.type==='tank'||e.type==='armor'||e.type==='jet';gs.HOLD={kind:'enemy',e,obj:e.m.root,pos:e.m.root.position.clone(),q:e.m.root.quaternion.clone(),sc:new V3(1,1,1),lift:e.type==='jet'?4.6:tank?3.6:2.9,impactR:e.type==='jet'?6:tank?5:2.4,dmg:tank?160:50,col:e.d.armor}}
+ else{const c=g.c;c.held=true;gs.HOLD={kind:'car',c,obj:c.view.root,pos:c.pos,q:c.q,sc:new V3(1,1,1),lift:3.1,impactR:4,dmg:90,col:c.col}}
+ sparks(gs.HOLD.pos.clone(),10,8);sfx('pickup')}
 function ripChunk(p,r,pref){
  let bb=null,bl=null;for(const b of gs.buildings){if(b.mid.distanceToSquared(p)>(b.br+r)**2)continue;toLocal(b,p,_L);const l=[],hx=(b.nx-1)/2,hz=(b.nz-1)/2,[i0,i1,j0,j1,k0,k1]=cellRange(b,_L,r);
   for(let j=j0;j<=j1;j++)for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const c=idx(b,i,j,k);if(!b.occ[c])continue;const dx=(i-hx)*S-_L.x,dy=j*S+S/2-_L.y,dz=(k-hz)*S-_L.z,re=r*(.7+.55*hash(c+Math.floor(dx*3)));if(dx*dx+dy*dy+dz*dz<re*re)l.push(c)}
@@ -107,16 +108,16 @@ function ripChunk(p,r,pref){
  const wp=g.position.clone(),dir=camDir();for(let i=0;i<Math.min(24,n);i++)chunk(wp.clone().add(rndDir().multiplyScalar(r*.6)),rndDir().multiplyScalar(5).addScaledVector(dir,-6),rnd(.3,.7),cols[i%n]);
  dust(wp,r,3);sparks(wp,16,10);gs.shake=Math.max(gs.shake,.25+r*.05);impactFrame(wp,0);sfx('rip');
  jitterCells(b,wp,r*1.35,.55);
- const rad=Math.cbrt(n)*.62;gs.HOLD={kind:'bld',obj:g,pts:pts.map(q=>q.clone().sub(cL)),lift:3+rad*1.6,impactR:1.4+Math.cbrt(n)*.95,dmg:30+n*1.3,cols,n,anim:0,start:wp.clone(),s0:rad,from:'bld'}}
-function ripGround(p,s){knockProps(p,s*2.2,8);const up=p.clone().normalize(),m=new THREE.Mesh(new THREE.DodecahedronGeometry(1,1),cmat(pick([0x3f9c8c,0x6f6888,0x2f6f7a])));
+ const rad=Math.cbrt(n)*.62;gs.HOLD={kind:'bld',obj:g,pos:g.position.clone(),q:g.quaternion.clone(),sc:new V3(1,1,1),pts:pts.map(q=>q.clone().sub(cL)),lift:3+rad*1.6,impactR:1.4+Math.cbrt(n)*.95,dmg:30+n*1.3,cols,n,anim:0,start:wp.clone(),s0:rad,from:'bld'}}
+function ripGround(p,s){knockProps(p,s*2.2,8);const up=p.clone().normalize(),rcol=pick([0x3f9c8c,0x6f6888,0x2f6f7a]),m=new THREE.Mesh(new THREE.DodecahedronGeometry(1,1),cmat(rcol));
  m.scale.set(s*rnd(.85,1.15),s*rnd(.75,1),s*rnd(.85,1.15));m.position.copy(p).addScaledVector(up,-s*.45);gs.world.add(m);
  crater(p.clone().setLength(GR(p)),s*1.3+.5,s*.9);burst(p,0x3f9c8c,14,.6,9);dust(p,s*1.2,3,0x9a8fb0);sparks(p,14,10);gs.shake=Math.max(gs.shake,.3);impactFrame(p,0);sfx('rip');
- gs.HOLD={kind:'rock',obj:m,lift:3+s*1.5,impactR:1.6+s*1.35,dmg:40+s*45,col:0x3f9c8c,s,anim:0,start:m.position.clone(),s0:s,from:'ground'}}
+ gs.HOLD={kind:'rock',obj:m,pos:m.position.clone(),q:m.quaternion.clone(),sc:m.scale.clone(),rcol,lift:3+s*1.5,impactR:1.6+s*1.35,dmg:40+s*45,col:0x3f9c8c,s,anim:0,start:m.position.clone(),s0:s,from:'ground'}}
 function dropHeld(){const h=gs.HOLD;gs.HOLD=null;h.vel=P.vel.clone();h.spin=rndDir();h.t=0;markThrown(h);gs.thrown.push(h)}
 function throwHeld(){if(!gs.HOLD)return;const h=gs.HOLD;gs.HOLD=null;h.fromSpace=P.pos.length()-R>180;const up=P.pos.clone().normalize(),dir=camDir();h.vel=dir.multiplyScalar(TUNE.throw.speed).addScaledVector(up,4).add(P.vel.clone().multiplyScalar(.5));
- h.spin=rndDir();h.t=0;markThrown(h);gs.thrown.push(h);P.throwT=0;sfx('whoosh');fxRing(h.obj.position.clone(),h.vel.clone().normalize(),2.5,0xffffff,.25,.5)}
+ h.spin=rndDir();h.t=0;markThrown(h);gs.thrown.push(h);P.throwT=0;sfx('whoosh');fxRing(h.pos.clone(),h.vel.clone().normalize(),2.5,0xffffff,.25,.5)}
 function grabRival(e){pfxOff(e);e.held=true;e.vel.set(0,0,0);e.close=0;if(e.ball){gs.world.remove(e.ball);e.ball=null}if(e.orbB){gs.world.remove(e.orbB);e.orbB=null}if(e.beam){e.beam.fade=0}e.st='stun';e.t=0;
- gs.HOLD={kind:'rival',e,obj:e.m.root,impactR:5.5,dmg:180,col:0x8a1a3a,t:0,cd:0};sparks(e.pos.clone(),16,10);impactFrame(e.pos.clone(),0);sfx('hit');toast('Got him!','Smash him through buildings or slam him into the ground (dash for a bigger slam)');}
+ gs.HOLD={kind:'rival',e,obj:e.m.root,pos:e.m.root.position.clone(),q:e.m.root.quaternion.clone(),sc:new V3(1,1,1),impactR:5.5,dmg:180,col:0x8a1a3a,t:0,cd:0};sparks(e.pos.clone(),16,10);impactFrame(e.pos.clone(),0);sfx('hit');toast('Got him!','Smash him through buildings or slam him into the ground (dash for a bigger slam)');}
 function groundBlast(p,big,ex,eDmg){const up=p.clone().normalize(),k=big?1:0;
  crater(p,big?11:6.5,big?3.8:2.3);carveAll(p,big?8.5:5,.7,null,1.7);carvePieces(p,big?9:5.5,8);knockProps(p,big?26:15,big?32:22);
  for(const c of gs.cars)if(!c.dead&&!c.fly&&c.pos.distanceTo(p)<(big?22:12))launchCar(c,c.pos.clone().sub(p).normalize());
@@ -131,8 +132,8 @@ function rivalSlam(e,p,big){gs.HOLD=null;e.held=false;const up=p.clone().normali
  e.hp-=big?320:150;e.flash=.25;e.pos.copy(p);e.vel.set(0,0,0);e.st='stun';e.t=0;groundBlast(p,big,e);P.vel.copy(up).multiplyScalar(9);P.dashT=0;
  if(e.hp<=0)bossDie(e)}
 // ram a held soldier or tank into the ground with a dash: shockwave and area damage
-function heldBlast(p,ground){const h=gs.HOLD;gs.HOLD=null;const up=p.clone().normalize(),big=h.impactR>=4.5,o=h.obj;
- gs.world.remove(o);h.vel=P.dashDir.clone().multiplyScalar(30);shatterHeld(h,p.clone().addScaledVector(P.dashDir,-2));const cols=h.cols||[h.col];for(let i=0;i<Math.min(16,(h.n||30));i++)chunk(o.position.clone().add(rndDir().multiplyScalar(h.impactR*.4)),rndDir().multiplyScalar(rnd(6,16)).addScaledVector(up,rnd(5,14)),rnd(.4,1.1),cols[i%cols.length]);
+function heldBlast(p,ground){const h=gs.HOLD;gs.HOLD=null;const up=p.clone().normalize(),big=h.impactR>=4.5;
+ gs.world.remove(h.obj);h.vel=P.dashDir.clone().multiplyScalar(30);shatterHeld(h,p.clone().addScaledVector(P.dashDir,-2));const cols=h.cols||[h.col];for(let i=0;i<Math.min(16,(h.n||30));i++)chunk(h.pos.clone().add(rndDir().multiplyScalar(h.impactR*.4)),rndDir().multiplyScalar(rnd(6,16)).addScaledVector(up,rnd(5,14)),rnd(.4,1.1),cols[i%cols.length]);
  if(ground)groundBlast(p,big,null,big?TUNE.throw.bigBlastDmg:TUNE.throw.blastDmg);
  else{carveAll(p,big?9:6,.8,P.dashDir,1.8);carvePieces(p,big?9.5:6.5,8);const c=p.clone();impactFrame(c,1);gs.hitstop=big?.18:.11;gs.shake=big?1.2:.75;starFlash(c,big?22:12,0xffffff,.28);fxSphere(c,big?13:7,0xffb36b,big?.5:.35,.55);fxRing(c,P.dashDir,big?24:14,0xffffff,.6,.6);
   sparks(c,big?170:80,big?36:22);dust(c,big?9:5,big?8:4);knockProps(c,big?24:14,30);for(const e of gs.enemies)if(!e.ko&&!e.thrown&&!e.held&&capDist(e,c)<(big?13:8)){if(e.type==='rival'){e.hp-=80;e.flash=.15;if(e.hp<=0)bossDie(e)}else damageEnemy(e,big?TUNE.throw.bigBlastDmg:TUNE.throw.blastDmg,e.pos.clone().sub(c).normalize())}
@@ -143,18 +144,19 @@ function enemySlam(p){const h=gs.HOLD;gs.HOLD=null;const e=h.e,up=p.clone().norm
  burst(p.clone().addScaledVector(up,.5),e.d.armor,tk?18:10,.6,12);if(tk)burst(p.clone(),0xff8a3c,12,.7,12);
  groundBlast(p,tk,e,tk?400:300);P.vel.copy(up).multiplyScalar(8);P.dashT=0;P.dashHeld=false;if(P.fly)land(up)}
 function markThrown(h){if(h.kind==='rival'){h.e.held=false;h.e.thrown=true}if(h.kind==='enemy'){h.e.held=false;h.e.thrown=true}if(h.kind==='car'){h.c.held=false;h.c.thrown=true}}
-const HANDS=2.85,_qi=new Q4();
+const HANDS=2.85,_qi=new Q4(),_qa=new Q4(),_qh=new Q4(),XAX=new V3(1,0,0);
 // where the held thing rests: sitting on the hero's raised hands, locked to his facing
-function holdRest(o){const up=P.pos.clone().normalize(),top=P.pos.clone().addScaledVector(up,HANDS);
- if(gs.HOLD.kind==='enemy'){const s=gs.HOLD.e.d.s;orient(o,up,P.fwd);o.rotateX(-Math.PI/2);return top.addScaledVector(up,.3*s).addScaledVector(P.fwd,-1.15*s)}
- if(gs.HOLD.kind==='car'){orient(o,up,P.fwd);return top}
- if(!gs.HOLD.qRel){gs.HOLD.qRel=_qi.copy(hero.root.quaternion).invert().multiply(o.quaternion).clone();
-  let h=0;if(gs.HOLD.pts){const q=_q.copy(o.quaternion);for(const p of gs.HOLD.pts)h=Math.max(h,-_v.copy(p).applyQuaternion(q).dot(up));gs.HOLD.half=h+.5*S}
-  else gs.HOLD.half=Math.max(o.scale.x,o.scale.y,o.scale.z)*.85}
- o.quaternion.copy(hero.root.quaternion).multiply(gs.HOLD.qRel);return top.addScaledVector(up,gs.HOLD.half)}
-function updHold(dt){if(!gs.HOLD)return;const o=gs.HOLD.obj;
+// the hero faces P.fwd (placeHero in views/hero.js uses the same basis); a knockdown drops what he holds, so no ragdoll pose here
+function holdRest(h){const up=P.pos.clone().normalize(),top=P.pos.clone().addScaledVector(up,HANDS),heroQ=basis(up,P.fwd,_qh);
+ if(h.kind==='enemy'){const s=h.e.d.s;basis(up,P.fwd,h.q);h.q.multiply(_qa.setFromAxisAngle(XAX,-Math.PI/2));return top.addScaledVector(up,.3*s).addScaledVector(P.fwd,-1.15*s)}
+ if(h.kind==='car'){basis(up,P.fwd,h.q);return top}
+ if(!h.qRel){h.qRel=_qi.copy(heroQ).invert().multiply(h.q).clone();
+  let hh=0;if(h.pts){const q=_q.copy(h.q);for(const p of h.pts)hh=Math.max(hh,-_v.copy(p).applyQuaternion(q).dot(up));h.half=hh+.5*S}
+  else h.half=Math.max(h.sc.x,h.sc.y,h.sc.z)*.85}
+ h.q.copy(heroQ).multiply(h.qRel);return top.addScaledVector(up,h.half)}
+function updHold(dt){if(!gs.HOLD)return;const H=gs.HOLD,o=H.pos;
  if(gs.HOLD.kind==='rival'){const e=gs.HOLD.e,up=P.pos.clone().normalize(),d=camDir(),hp=P.pos.clone().addScaledVector(up,1.3).addScaledVector(d,3.4);
-  o.position.copy(hp);e.pos.copy(hp).addScaledVector(up,-1.9);orient(o,up,d.clone().negate().addScaledVector(up,d.dot(up)).normalize());o.position.copy(e.pos);
+  e.pos.copy(hp).addScaledVector(up,-1.9);basis(up,d.clone().negate().addScaledVector(up,d.dot(up)).normalize(),H.q);o.copy(e.pos);syncHeldView(H);
   e.m.struggle(gs.T);
   gs.HOLD.t+=dt;gs.HOLD.cd-=dt;
   // smashing him through buildings: every wall he goes through hurts him a lot
@@ -165,26 +167,26 @@ function updHold(dt){if(!gs.HOLD)return;const o=gs.HOLD.obj;
   if(gs.HOLD.t>3){gs.HOLD=null;e.held=false;e.st='hover';e.t=0;e.ramT=1.5;knockPlayer(d.clone().multiplyScalar(-26).addScaledVector(up,8),.35);fxRing(hp,d,4,0xff3355,.3,.7);sparks(hp,20,12,[0xff3355,0xffffff]);sfx('whoosh');toast('He broke free','')}
   return}
  if(gs.HOLD.anim!==undefined&&gs.HOLD.anim<.62){gs.HOLD.anim+=dt;const a=gs.HOLD.anim,u0=gs.HOLD.start.clone().normalize();
-  if(a<.3){o.position.copy(gs.HOLD.start).addScaledVector(u0,a*1.6*Math.min(1.5,gs.HOLD.s0||1)).add(rndDir().multiplyScalar(.1+.15*a/.3));if(Math.random()<.3)chunk(o.position.clone().addScaledVector(rndDir(),gs.HOLD.s0||1),rndDir().multiplyScalar(2),rnd(.15,.35),gs.HOLD.cols?gs.HOLD.cols[0]:0x3f9c8c,1.5)}
-  else{if(!gs.HOLD.popped){gs.HOLD.popped=1;gs.HOLD.mid=o.position.clone();gs.shake=Math.max(gs.shake,.3);dust(gs.HOLD.start,2+(gs.HOLD.s0||1),3);sparks(gs.HOLD.start,16,10);sfx('rip');gs.hitstop=Math.max(gs.hitstop,.05)}
-   const k=Math.min(1,(a-.3)/.32)-1,e=1+2.7*k*k*k+1.7*k*k,hp=holdRest(o);o.position.lerpVectors(gs.HOLD.mid,hp,e)}}
- else{const hp=holdRest(o);if(gs.HOLD.settle===undefined)gs.HOLD.settle=0;gs.HOLD.settle+=dt;if(gs.HOLD.settle<.12)o.position.lerp(hp,1-Math.exp(-30*dt));else o.position.copy(hp)}
+  if(a<.3){o.copy(gs.HOLD.start).addScaledVector(u0,a*1.6*Math.min(1.5,gs.HOLD.s0||1)).add(rndDir().multiplyScalar(.1+.15*a/.3));if(Math.random()<.3)chunk(o.clone().addScaledVector(rndDir(),gs.HOLD.s0||1),rndDir().multiplyScalar(2),rnd(.15,.35),gs.HOLD.cols?gs.HOLD.cols[0]:0x3f9c8c,1.5)}
+  else{if(!gs.HOLD.popped){gs.HOLD.popped=1;gs.HOLD.mid=o.clone();gs.shake=Math.max(gs.shake,.3);dust(gs.HOLD.start,2+(gs.HOLD.s0||1),3);sparks(gs.HOLD.start,16,10);sfx('rip');gs.hitstop=Math.max(gs.hitstop,.05)}
+   const k=Math.min(1,(a-.3)/.32)-1,e=1+2.7*k*k*k+1.7*k*k,hp=holdRest(H);o.lerpVectors(gs.HOLD.mid,hp,e)}}
+ else{const hp=holdRest(H);if(gs.HOLD.settle===undefined)gs.HOLD.settle=0;gs.HOLD.settle+=dt;if(gs.HOLD.settle<.12)o.lerp(hp,1-Math.exp(-30*dt));else o.copy(hp)}
+ syncHeldView(H);
  if(gs.HOLD.kind==='enemy')gs.HOLD.e.m.kick(gs.T)}
 function updThrown(dt){
- for(const t of gs.thrown){t.t+=dt;const o=o3(t);let hit=null;
-  if(t.fromSpace){const alt=o.position.length()-R,dn=-t.vel.dot(o.position.clone().normalize());if(alt<230&&dn>0){t.heat=Math.min(1,(t.heat||0)+dt*.6);t.vel.addScaledVector(o.position.clone().normalize(),-G*.6*dt)}
-   if(t.heat>.05){if(!t.fire){t.fire=FIRE.clone(true);t.fire.children.forEach(m=>m.material=m.material.clone());gs.world.add(t.fire)}const sz=Math.max(1.2,t.impactR*.5);fireAt(t.fire,o.position,t.vel,t.heat);t.fire.scale.multiplyScalar(sz*.9);heatTrail(o.position.clone(),t.vel,t.heat,sz)}}
-  for(let s=0;s<3&&!hit;s++){const up=_v.copy(o.position).normalize();t.vel.addScaledVector(up,-G*.35*dt/3);o.position.addScaledVector(t.vel,dt/3);const p=o.position;
+ for(const t of gs.thrown){t.t+=dt;const o=t.pos;let hit=null;
+  if(t.fromSpace){const alt=o.length()-R,dn=-t.vel.dot(o.clone().normalize());if(alt<230&&dn>0){t.heat=Math.min(1,(t.heat||0)+dt*.6);t.vel.addScaledVector(o.clone().normalize(),-G*.6*dt)}
+   if(t.heat>.05){if(!t.fire){t.fire=FIRE.clone(true);t.fire.children.forEach(m=>m.material=m.material.clone());gs.world.add(t.fire)}const sz=Math.max(1.2,t.impactR*.5);fireAt(t.fire,o,t.vel,t.heat);t.fire.scale.multiplyScalar(sz*.9);heatTrail(o.clone(),t.vel,t.heat,sz)}}
+  for(let s=0;s<3&&!hit;s++){const up=_v.copy(o).normalize();t.vel.addScaledVector(up,-G*.35*dt/3);o.addScaledVector(t.vel,dt/3);const p=o;
    const gp=GR(p);if(p.length()<gp+.3)hit=p.clone().setLength(gp+.3);else if(solidAt(p)||pieceAt(p))hit=p.clone();
    else for(const e of gs.enemies)if(!e.ko&&!e.held&&!e.thrown&&capDist(e,p)<t.impactR*.35+.4){hit=p.clone();break}
    if(!hit)for(const sp of thrownPts(t)){if(sp.length()<GR(sp)+.1||solidAt(sp)||pieceAt(sp)){hit=sp;break}let he=false;for(const e of gs.enemies)if(!e.ko&&!e.held&&!e.thrown&&capDist(e,sp)<.4){he=true;break}if(he){hit=sp;break}}}
-  o.rotateOnAxis(t.spin,dt*7);
-  if(hit||t.t>6){throwImpact(t,hit||o.position.clone());t.gone=true}}
+  t.q.multiply(_qa.setFromAxisAngle(t.spin,dt*7));syncHeldView(t);
+  if(hit||t.t>6){throwImpact(t,hit||o.clone());t.gone=true}}
  gs.thrown=gs.thrown.filter(t=>!t.gone)}
-const o3=t=>t.obj;
-function thrownPts(t){const o=t.obj;if(!t.so){t.so=[];if(t.pts){const st=Math.max(1,Math.floor(t.pts.length/20));for(let i=0;i<t.pts.length;i+=st)t.so.push(t.pts[i].clone())}
+function thrownPts(t){if(!t.so){t.so=[];if(t.pts){const st=Math.max(1,Math.floor(t.pts.length/20));for(let i=0;i<t.pts.length;i+=st)t.so.push(t.pts[i].clone())}
   else if(t.kind==='rock')t.so=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[.62,.62,.62],[-.62,.62,-.62],[.62,-.62,-.62],[-.62,-.62,.62],[.62,.62,-.62],[-.62,-.62,-.62]].map(a=>new V3(a[0],a[1],a[2]).multiplyScalar(.92))}
- return t.so.map(v=>(t.pts?v.clone():v.clone().multiply(o.scale)).applyQuaternion(o.quaternion).add(o.position))}
+ return t.so.map(v=>(t.pts?v.clone():v.clone().multiply(t.sc)).applyQuaternion(t.q).add(t.pos))}
 function throwImpact(t,p){if(waterDepth(p)>.4&&!(t.heat>.3))splash(p.clone(),clamp(t.impactR/3,.6,2));if(t.fire){gs.world.remove(t.fire);t.fire=null}if(t.heat>.3&&p.length()<GR(p)+3){meteorStrike(p.clone().setLength(GR(p)),t.heat*(.6+Math.min(1,t.impactR/6)),true)}
  const up=p.clone().normalize(),r=t.impactR,dir=t.vel.clone().normalize(),big=r>=4.5;
  if(t.kind==='rival'){const e=t.e;if(p.length()<GR(p)+.6)crater(p.clone().setLength(GR(p)),5,2);e.thrown=false;e.pos.copy(p);e.hp-=t.dmg;e.flash=.2;e.st='stun';e.t=0;e.vel.set(0,0,0);if(e.hp<=0)bossDie(e)}

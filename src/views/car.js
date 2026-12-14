@@ -9,7 +9,5 @@ function makeCarView(col){const g=new THREE.Group(),body=new THREE.Mesh(BOXG,cma
  gs.world.add(g);
  return {root:g,
   sync(c){g.position.copy(c.pos);g.quaternion.copy(c.q)},
-  // while held or thrown, grab.js still moves the mesh itself; this copies it back into the car's data
-  readBack(c){c.pos.copy(g.position);c.q.copy(g.quaternion);c.rot.copy(g.rotation)},
   hide(){g.visible=false}}}
 export {makeCarView};

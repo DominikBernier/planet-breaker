@@ -21,7 +21,7 @@ import {overlay} from '../ui/hud.js';
 import {joy} from '../ui/touch.js';
 import {FISTG,camDir,hero,runSpeed,sparkV,spawnGhost} from '../views/hero.js';
 import {carveAll,collide} from '../world/buildings.js';
-import {carsFromMeshes,explodeCar,launchCar} from '../world/cars.js';
+import {explodeCar,launchCar} from '../world/cars.js';
 import {carvePieces} from '../world/pieces.js';
 import {knockProps} from '../world/props.js';
 import {GR,hAt} from '../world/terrain.js';
@@ -42,7 +42,7 @@ function updPlayer(dt){
  P.dashT-=dt;P.dashCd-=dt;P.cd-=dt;P.punchT+=dt;P.comboT=(P.comboT||0)-dt;P.lgT=Math.max(0,(P.lgT||0)-dt);if(P.finT>0){P.finT-=dt;if(P.finT<=0){if(!P.rag&&!gs.grab)strike(0,P.finC===undefined?3:P.finC)}}P.flipT+=dt;P.heavyT+=dt;P.spaceT+=dt;P.throwT+=dt;P.impCd-=dt;
  {const was=P.ccd||0;P.ccd=Math.max(0,was-dt);if(was>0&&P.ccd<=0){hero.sockets.fistR.updateMatrixWorld(true);const fp=hero.sockets.fistR.getWorldPosition(new V3());fxSphere(fp,.9,0xffb36b,.35,.7);sparks(fp,12,5,[0xffd166,0xffb36b,0xfff1a8]);sfx('pickup',null,.35)}
   FISTG.visible=P.ccd<=0&&gs.state==='play';if(FISTG.visible)FISTG.material.opacity=.38+.18*Math.sin(gs.T*5)}if(gs.lmb&&!gs.HOLD&&P.ccd<=0){P.hold+=dt;P.charge=clamp((P.hold-TUNE.punch.chargeStart)/TUNE.punch.chargeTime,0,1)}else P.charge=0;
- updGrab(dt);carsFromMeshes();P.jolt=Math.max(0,(P.jolt||0)-dt);
+ updGrab(dt);P.jolt=Math.max(0,(P.jolt||0)-dt);
  if(gs.grab){wish.set(0,0,0);P.wish.set(0,0,0)}
  if(!P.fly&&!gs.grab&&!P.rag&&keys.Space&&!P.grounded&&P.spaceT>TUNE.move.flyDelay)startFly(up);
  if(P.dashT>0&&P.dashHeld&&P.stam>0){P.dashT=Math.max(P.dashT,.05);P.stam=Math.max(0,P.stam-dt*TUNE.dash.holdDrain);

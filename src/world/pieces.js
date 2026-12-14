@@ -89,10 +89,10 @@ function fragFromPts(pts,cols,pos,quat,vel,c,kmin){const n=pts.length;if(n<4)ret
  for(const g of gr){if(g.length<3){for(const i of g)chunk(pts[i].clone().applyQuaternion(quat).add(pos),rndDir().multiplyScalar(8),rnd(.3,.7),cols[i]);continue}
   const cL=new V3();g.forEach(i=>cL.add(pts[i]));cL.divideScalar(g.length);const gp=cL.clone().applyQuaternion(quat).add(pos),up=gp.clone().normalize();gp.addScaledVector(up,1);const out=gp.clone().sub(c);out.addScaledVector(up,-out.dot(up)*.4);if(out.lengthSq()<1e-3)out.copy(rndDir());out.normalize();
   makeFragPiece(g.map(i=>pts[i].clone().sub(cL)),g.map(i=>cols[i]),gp,quat,vel.clone().multiplyScalar(.35).addScaledVector(out,rnd(8,17)).addScaledVector(up,rnd(4,10)))}}
-function rockPts(o){const sx=o.scale.x,sy=o.scale.y,sz=o.scale.z,r=Math.ceil(Math.max(sx,sy,sz)),pts=[];for(let x=-r;x<=r;x++)for(let y=-r;y<=r;y++)for(let z=-r;z<=r;z++)if((x/sx)**2+(y/sy)**2+(z/sz)**2<=.95)pts.push(new V3(x,y,z));return pts}
-function shatterHeld(t,c){const o=t.obj,vel=(t.vel||new V3()).clone();
- if(t.kind==='bld'&&t.pts&&t.cols){fragFromPts(t.pts.map(q=>q.clone()),t.cols,o.position.clone(),o.quaternion.clone(),vel,c);return true}
- if(t.kind==='rock'){const pts=rockPts(o),base=new THREE.Color(o.material.color.getHex()),cols=pts.map(()=>base.clone().multiplyScalar(rnd(.75,1.1)).getHex());const q=new Q4();fragFromPts(pts,cols,o.position.clone(),q,vel,c);return true}return false}
+function rockPts(sc){const sx=sc.x,sy=sc.y,sz=sc.z,r=Math.ceil(Math.max(sx,sy,sz)),pts=[];for(let x=-r;x<=r;x++)for(let y=-r;y<=r;y++)for(let z=-r;z<=r;z++)if((x/sx)**2+(y/sy)**2+(z/sz)**2<=.95)pts.push(new V3(x,y,z));return pts}
+function shatterHeld(t,c){const vel=(t.vel||new V3()).clone();
+ if(t.kind==='bld'&&t.pts&&t.cols){fragFromPts(t.pts.map(q=>q.clone()),t.cols,t.pos.clone(),t.q.clone(),vel,c);return true}
+ if(t.kind==='rock'){const pts=rockPts(t.sc),base=new THREE.Color(t.rcol),cols=pts.map(()=>base.clone().multiplyScalar(rnd(.75,1.1)).getHex());const q=new Q4();fragFromPts(pts,cols,t.pos.clone(),q,vel,c);return true}return false}
 function fragmentPiece(pc,c,kf){kf=kf||1;const al=[];for(let i=0;i<pc.off.length;i++)if(pc.al[i])al.push(i);if(al.length<40)return;
  const k=clamp(Math.round(al.length/170),3,10),seeds=[];for(let j=0;j<k;j++)seeds.push(pc.off[al[Math.floor(Math.random()*al.length)]]);
  const groups=seeds.map(()=>[]);for(const i of al){let b=0,bd=1e9;for(let j=0;j<k;j++){const d=pc.off[i].distanceToSquared(seeds[j]);if(d<bd){bd=d;b=j}}groups[b].push(i)}
