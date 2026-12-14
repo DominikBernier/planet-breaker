@@ -1,6 +1,7 @@
 import {sfx} from '../audio/sound.js';
 import {ITEMS,SPH,fxMat} from '../core/constants.js';
 import {P,gs} from '../core/state.js';
+import {TUNE} from '../core/tuning.js';
 import {$,TOUCH,V3,clamp,damp,orient,perp,pick,rnd,rndDir} from '../core/util.js';
 import {capDist,damageArea,damageEnemy} from './enemies.js';
 import {ragdollEnemy} from './enemy-ragdolls.js';
@@ -53,7 +54,7 @@ function updRival(e,dt){
   if(Math.random()<.35+q*.5)fxBeam(bp,bp.clone().add(rndDir().multiplyScalar(sz*rnd(1.2,2.2))),pick([0xffffff,0xff9be8]),.08+.06*q,.07,.95);
   if(Math.random()<.08)dust(bp.clone().add(rndDir().multiplyScalar(sz*2.5)),2,1,0xd8a8e8);
   if(e.t>CT){e.st='hover';e.t=0;const lead=chest.clone().addScaledVector(P.vel,.3),v=lead.sub(bp).normalize().multiplyScalar(64);gs.world.remove(e.ball);
-   const g=e.ball;g.position.copy(bp);gs.world.add(g);gs.projs.push({m:g,v,life:6,kind:'e',dmg:30,t:0});e.ball=null;sfx('whoosh',bp);sfx('heavy',bp,.5);fxRing(bp,v.clone().normalize(),sz*2.2,0xff9be8,.3,.8)}}
+   const g=e.ball;g.position.copy(bp);gs.world.add(g);gs.projs.push({m:g,v,life:6,kind:'e',dmg:TUNE.enemyDmg.rivalBall,t:0});e.ball=null;sfx('whoosh',bp);sfx('heavy',bp,.5);fxRing(bp,v.clone().normalize(),sz*2.2,0xff9be8,.3,.8)}}
  else if(e.st==='knock'){e.vel.addScaledVector(up,-36*dt).multiplyScalar(Math.exp(-1.1*dt));e.pos.addScaledVector(e.vel,dt);e.icd-=dt;const kd=e.vel.clone().normalize(),c=e.pos.clone().addScaledVector(up,1.2*s);
   const n=carveAll(c,3.2,.7,kd,1.5)+carvePieces(c,3.4,2);knockProps(c,6,20,kd);
   if(n&&e.icd<=0){e.icd=.25;e.hp-=55;e.flash=.15;e.vel.multiplyScalar(.85);impactFrame(c,0);starFlash(c,6,0xffffff,.14);sparks(c,28,16,null,kd);dust(c,3,2);gs.shake=Math.max(gs.shake,.4);gs.hitstop=Math.max(gs.hitstop,.05);sfx('hit',c)}

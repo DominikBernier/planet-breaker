@@ -2,6 +2,7 @@ import {AC,AU,sfx} from '../audio/sound.js';
 import {BEAM,SPH,fxMat} from '../core/constants.js';
 import {camera} from '../core/renderer.js';
 import {P,gs} from '../core/state.js';
+import {TUNE} from '../core/tuning.js';
 import {V3,YAX,ZAX,pick,rnd,rndDir} from '../core/util.js';
 import {capDist,damageEnemy} from '../enemies/enemies.js';
 import {jetShatter} from '../enemies/jets.js';
@@ -26,10 +27,10 @@ function abStart(kind){if(gs.state!=='play'||P.ab||gs.PB||LZ||P.rag||P.intro||gs
  const o=new THREE.Group(),pal=kind==='ball'?PBALL:PBEAM,cm=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:pal.c1})),mm=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:pal.c2,transparent:true,opacity:.8})),gm=new THREE.Mesh(SPH,fxMat(pal.c3,.45));
  cm.scale.setScalar(.55);gm.scale.setScalar(1.5);o.add(gm,mm,cm);if(kind==='ball'){const tr=new THREE.Mesh(new THREE.TorusGeometry(1.35,.06,6,40),fxMat(0xffffff,.7));o.add(tr);o.userData.tr=tr}
  gs.world.add(o);P.ab={kind,t:0,o,pal};sfx('charged',null,.6)}
-function abPoint(kind){const up=P.pos.clone().normalize(),f=camDir(),r=new V3().crossVectors(P.fwd,up).normalize(),q=Math.min(1,P.ab?P.ab.t/1.7:1);
+function abPoint(kind){const up=P.pos.clone().normalize(),f=camDir(),r=new V3().crossVectors(P.fwd,up).normalize(),q=Math.min(1,P.ab?P.ab.t/TUNE.specials.chargeTime:1);
  if(kind==='ball')return P.pos.clone().addScaledVector(up,1.5).addScaledVector(f,1.2+(.25+1.5*q)*.9);
  return P.pos.clone().addScaledVector(up,1.15).addScaledVector(r,.75).addScaledVector(P.fwd,-.35)}
-function updAb(dt){ABCD.ball=Math.max(0,ABCD.ball-dt);ABCD.beam=Math.max(0,ABCD.beam-dt);ABCD.laser=Math.max(0,ABCD.laser-dt);updLaser(dt);const A=P.ab;if(A){A.t+=dt;const q=Math.min(1,A.t/1.7),p=abPoint(A.kind);A.o.position.copy(p);
+function updAb(dt){ABCD.ball=Math.max(0,ABCD.ball-dt);ABCD.beam=Math.max(0,ABCD.beam-dt);ABCD.laser=Math.max(0,ABCD.laser-dt);updLaser(dt);const A=P.ab;if(A){A.t+=dt;const q=Math.min(1,A.t/TUNE.specials.chargeTime),p=abPoint(A.kind);A.o.position.copy(p);
   const sz=A.kind==='ball'?(.25+1.5*q):(.2+.9*q);A.o.scale.setScalar(sz*(1+.08*Math.sin(gs.T*34)));if(A.o.userData.tr)A.o.userData.tr.rotation.z+=dt*(2+6*q);
   if(Math.random()<.55)converge(p,1+Math.round(q*2),7,20,A.pal.sp,.08+q*.05);for(let i=0;i<(Math.random()<.5?1:0)+q*1.5;i++){const src=p.clone().add(rndDir().multiplyScalar(rnd(5,12)));sparkV(src,p.clone().sub(src).multiplyScalar(rnd(1.8,2.4)),pick(A.pal.sp),.4)}
   if(Math.random()<.12+q*.2)fxBeam(p,p.clone().add(rndDir().multiplyScalar(sz*rnd(1.2,2.2))),pick([0xffffff,A.pal.c3]),.05+.04*q,.07,.95);
@@ -39,7 +40,7 @@ function updAb(dt){ABCD.ball=Math.max(0,ABCD.ball-dt);ABCD.beam=Math.max(0,ABCD.
 // the ground, cars and enemies, with no explosion: just molten sparks and a glowing cut
 let LZ=null,LZA=null;
 function laserStart(){if(gs.state!=='play'||LZ||P.ab||gs.PB||P.rag||P.intro||gs.grab||gs.HOLD)return;if(ABCD.laser>0){sfx('whiff');toast('Laser recharging',ABCD.laser.toFixed(1)+'s');return}
- ABCD.laser=12;const mk=()=>{const o=new THREE.Mesh(BEAM,fxMat(0xff3b5c,.6)),c=new THREE.Mesh(BEAM,new THREE.MeshBasicMaterial({color:0xfff0f2,transparent:true,opacity:.95}));gs.world.add(o,c);return[o,c]};
+ ABCD.laser=TUNE.specials.laserCooldown;const mk=()=>{const o=new THREE.Mesh(BEAM,fxMat(0xff3b5c,.6)),c=new THREE.Mesh(BEAM,new THREE.MeshBasicMaterial({color:0xfff0f2,transparent:true,opacity:.95}));gs.world.add(o,c);return[o,c]};
  const spot=new THREE.Group(),sg=new THREE.Mesh(SPH,fxMat(0xff6a3c,.6)),sc=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:0xfff4d8}));sc.scale.setScalar(.45);spot.add(sg,sc);gs.world.add(spot);
  LZ={t:0,bm:[mk(),mk()],spot,gT:0,sT:0,last:null};sfx('charged',null,.5);starFlash(P.pos.clone().addScaledVector(P.pos.clone().normalize(),2),3,0xff8a9a,.15)}
 function laserEnd(){if(!LZ)return;for(const[o,c]of LZ.bm)gs.world.remove(o,c);gs.world.remove(LZ.spot);LZ=null;if(LZA&&AC)LZA.g.gain.setTargetAtTime(0,AC.currentTime,.05)}
@@ -68,18 +69,18 @@ function updLaser(dt){if(!LZ)return;if(P.rag||gs.state!=='play'){laserEnd();retu
  if(a>.4&&kind){
   if(kind==='b'||kind==='p'){const n=carveAll(hit,1.05,.06,f,.4)+carvePieces(hit,1.15,1);if(n)cut=true}
   else if(kind==='g'){LZ.gT-=dt;if(LZ.gT<=0&&(!LZ.last||LZ.last.distanceTo(hit)>.9)){LZ.gT=.07;LZ.last=hit.clone();crater(hit.clone().setLength(GR(hit)),1.15,.6);cut=true}}
-  else if(kind==='e'){cut=true;if(he.type==='jet'){he.lastHit=hit.clone();jetShatter(he,f.clone(),hit)}else damageEnemy(he,(he.type==='rival'||he.type==='boss'?70:he.type==='armor'?110:200)*dt,null,hit.clone())}
+  else if(kind==='e'){cut=true;if(he.type==='jet'){he.lastHit=hit.clone();jetShatter(he,f.clone(),hit)}else damageEnemy(he,(he.type==='rival'||he.type==='boss'?TUNE.specials.laserDpsBoss:he.type==='armor'?TUNE.specials.laserDpsTank:TUNE.specials.laserDps)*dt,null,hit.clone())}
   else if(kind==='c'){explodeCar(he);cut=true}
   knockProps(hit,1.6,6,f);
   if(kind!=='w')for(let i=0;i<(cut?3:1);i++)sparkV(hit.clone(),rndDir().addScaledVector(hit.clone().normalize(),.8).normalize().multiplyScalar(rnd(6,16)),pick([0xffd166,0xff7a2e,0xfff1c0,0xff3b5c]),rnd(.3,.6));
   LZ.sT-=dt;if(LZ.sT<=0){LZ.sT=.09;dust(hit.clone(),kind==='w'?1.4:.7,1,kind==='w'?0xe6f2f6:0x4a4246);if(cut||kind==='w')sfx('laser',hit,.25)}}
  laserHum(a,cut);rumble(.02);atmoTarget.setRGB(.9,.25,.35);gs.atmo=Math.max(gs.atmo,.18*a)}
 function abCancel(){const A=P.ab;if(!A)return;P.ab=null;const p=A.o.position.clone();gs.world.remove(A.o);sparks(p,18,9,A.pal.sp);fxSphere(p,1.5,A.pal.c3,.25,.5);sfx('whiff')}
-function abRelease(kind,dirO){const A=P.ab;if(!A||A.kind!==kind)return;P.ab=null;const q=Math.min(1,A.t/1.7),p=A.o.position.clone();gs.world.remove(A.o);
+function abRelease(kind,dirO){const A=P.ab;if(!A||A.kind!==kind)return;P.ab=null;const q=Math.min(1,A.t/TUNE.specials.chargeTime),p=A.o.position.clone();gs.world.remove(A.o);
  if(q<.18){sparks(p,10,6,A.pal.sp);return}
- const f=dirO?dirO.clone():camDir(),ks=.3+.7*q;P.abT=0;ABCD[kind]=12;
+ const f=dirO?dirO.clone():camDir(),ks=.3+.7*q;P.abT=0;ABCD[kind]=TUNE.specials.cooldown;
  if(kind==='ball'){const g=new THREE.Group();for(const c of A.o.children)g.add(c);g.scale.copy(A.o.scale);g.position.copy(p);gs.world.add(g);
-  gs.projs.push({m:g,v:f.clone().multiplyScalar(62),life:4,kind:'pe',ks,sz:A.o.scale.x,t:0});sfx('whoosh',p);sfx('heavy',p,.4);fxRing(p,f,2.2*A.o.scale.x,0xffe6a8,.3,.8);gs.shake=Math.max(gs.shake,.3)}
+  gs.projs.push({m:g,v:f.clone().multiplyScalar(TUNE.specials.ballSpeed),life:4,kind:'pe',ks,sz:A.o.scale.x,t:0});sfx('whoosh',p);sfx('heavy',p,.4);fxRing(p,f,2.2*A.o.scale.x,0xffe6a8,.3,.8);gs.shake=Math.max(gs.shake,.3)}
  else{const outer=new THREE.Mesh(BEAM,fxMat(0x3fe89a,.55)),core=new THREE.Mesh(BEAM,new THREE.MeshBasicMaterial({color:0xeafff2,transparent:true,opacity:.95})),head=new THREE.Group(),
    hc=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:0xf2fff6})),hg=new THREE.Mesh(SPH,fxMat(0x5affa0,.6)),tail=new THREE.Mesh(new THREE.ConeGeometry(1,1,24,1,true),fxMat(0x9affc8,.5));
   hg.scale.setScalar(1.6);tail.rotation.x=Math.PI/2;tail.position.z=-1.6;tail.scale.set(1.5,3.4,1.5);tail.material.side=THREE.DoubleSide;head.add(hg,hc,tail);gs.world.add(outer,core,head);

@@ -81,6 +81,25 @@ test('game boots and every major system runs without errors', async ({ page }) =
     expect(bad).toEqual([]);
   });
 
+  await test.step('tuning: the dev panel edits TUNE and the game uses it', async () => {
+    await page.keyboard.press('Backquote');
+    await expect(page.locator('#tunePanel')).toBeVisible();
+    expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
+    await page.locator('#tunePanel summary', { hasText: /^enemy$/ }).click(); // groups start collapsed
+    const row = page.locator('#tunePanel .row', { has: page.locator('label[title^="enemy.soldier.hp:"]') });
+    await row.locator('input[type=number]').fill('77');
+    await row.locator('input[type=number]').press('Enter');
+    const hp = await page.evaluate(() => {
+      const pb = window.__pb, p = pb.P.pos, side = pb.perp(p.clone().normalize());
+      return { tune: pb.TUNE.enemy.soldier.hp, spawned: pb.spawnEnemy('soldier', p.clone().addScaledVector(side, 12)).hp };
+    });
+    expect(hp).toEqual({ tune: 77, spawned: 77 });
+    await page.locator('#tunePanel button[data-a=reset]').click();
+    expect(await page.evaluate(() => [window.__pb.TUNE.enemy.soldier.hp, localStorage.getItem('pb.tune')])).toEqual([20, null]);
+    await page.keyboard.press('Backquote');
+    await expect(page.locator('#tunePanel')).toBeHidden();
+  });
+
   await test.step('gore: limbs come off through the view', async () => {
     await run(1, `
       const p = pb.P.pos, side = pb.perp(p.clone().normalize());

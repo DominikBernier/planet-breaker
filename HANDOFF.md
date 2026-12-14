@@ -3,14 +3,14 @@
 Anime-styled 3D browser game: a superhero on a small spherical planet (radius R=150) with destructible voxel buildings, soldiers, tanks, jets and a boss ("the Rival").
 
 ## Running and testing
-- `npm install` once, then `npm run dev` → http://localhost:5173 (Vite).
+- `npm install` once, then `npm run dev` → http://localhost:5173 (Vite). In dev, press ` (left of 1) for the tuning panel.
 - `npm run lint` — ESLint. Errors mean real breakage (an undefined name is usually a missing import); warnings (unused vars etc.) are informational.
 - `npm test` — Playwright smoke tests in headless Chromium (pointer lock and fullscreen are blocked by `tests/no-capture.js`; see CLAUDE.md for the testing rules) with software WebGL (no GPU needed), ~1.5 min. Reuses `npm run dev` if it is running.
-  - `tests/smoke.spec.js` (desktop): intro, every enemy kind, every view implements the view contract, gore through the view, melee, grab/throw, dash, ball/beam/laser, carving and craters, dying → "Try again" → new planet, then the real render loop. Fails on any page or console error.
+  - `tests/smoke.spec.js` (desktop): intro, every enemy kind, every view implements the view contract, the tuning panel, gore through the view, melee, grab/throw, dash, ball/beam/laser, carving and craters, dying → "Try again" → new planet, then the real render loop. Fails on any page or console error.
   - `tests/touch.spec.js` (phone, landscape): touch layout switches on, the jump and punch buttons work.
   - Run both after every change that moves code around.
 - `npm run build` → `dist/`.
-- `window.__pb` exposes test hooks: `freeze(bool)`, `step(dt)`, `gs` (shared state), `P` (player), `enemies`, `buildings`, `pieces`, `cars`, `spawnEnemy`, `spawnJet`, `spawnBoss`, `spawnSquad`, `placeSniper`, `crater`, `carveAll`, `damageEnemy`, `punch`, `strike`, `hurt`, `startGrab`, `throwHeld`, `startDash`, `abStart`/`abRelease`, `laserStart`, `ABCD` (special cooldowns), `WAT` (water field), `animHero`, etc. `step()` runs the simulation only; visual-only updaters (`animHero`, `updDust`, `updSparks`, `updDrops`, `updFx`) run in the render loop.
+- `window.__pb` exposes test hooks: `freeze(bool)`, `step(dt)`, `gs` (shared state), `TUNE`, `P` (player), `enemies`, `buildings`, `pieces`, `cars`, `spawnEnemy`, `spawnJet`, `spawnBoss`, `spawnSquad`, `placeSniper`, `crater`, `carveAll`, `damageEnemy`, `punch`, `strike`, `hurt`, `startGrab`, `throwHeld`, `startDash`, `abStart`/`abRelease`, `laserStart`, `ABCD` (special cooldowns), `WAT` (water field), `animHero`, etc. `step()` runs the simulation only; visual-only updaters (`animHero`, `updDust`, `updSparks`, `updDrops`, `updFx`) run in the render loop.
 - Hook gotchas: `spawnEnemy('sniper', pos)` crashes (snipers need a building perch — use `placeSniper()`). `spawnEnemy('rival', pos)` works, but only `spawnBoss()` sets up the full boss fight (timers, HUD bar).
 
 ## Code layout (`src/`, ES modules; Three.js r128 still from the CDN via `src/lib/three.js`)
@@ -23,6 +23,7 @@ Section headers inside files still start with `// ----------`.
 | `core/state.js` | **`gs`** (shared mutable state, see below), `P` (player), `keys`, `items`, city frame `C`/`E1`/`E2`, `dirty` |
 | `core/util.js` | `V3`/`Q4`, `clamp`, `rnd`, `pick`, `perp`, `orient`, scratch vectors `_v`, `_m`…, `TOUCH`, `$` |
 | `core/renderer.js` | renderer, scene, camera, lights, `TOON()` cel material |
+| `core/tuning.js` | **`TUNE`**: the gameplay-feel numbers (movement, dash, punches, throws, specials, enemy hit points and damage), with units and comments |
 | `core/constants.js` | `R`, `G`, colours, shared geometries/materials, `fxMat`, `mat`, `cmat` |
 | `render/look.js` | post shader: cel shading, ink outlines, atmosphere/sky, impact frames; sparks, stars, `renderFrame` |
 | `audio/sound.js` | synth: wavetables, noise, filters, compressor, reverb; `sfx(kind,pos,vol)` |
@@ -52,6 +53,7 @@ Section headers inside files still start with `// ----------`.
 | `ui/hud.js` | `hud()`, `toast`, `overlay`, menu buttons, `play`/`resetRun`/`toMenu` |
 | `ui/input.js` | mouse/keyboard listeners, shared action handlers (`spaceDown`, `punchDown`…) |
 | `ui/touch.js` | touch joystick, look pad, buttons (`acts` map), touch auto-camera |
+| `ui/tune-panel.js` | dev-only slider panel for `TUNE` (loaded by `main.js` only under `npm run dev`; edits kept in localStorage, "Copy changes" for pasting back) |
 | `ui/camera.js`, `ui/title.js` | over-the-shoulder camera; title-screen view |
 | `views/index.js` | **the view contract** (read its header) and `createView(type,d)`, the one place that decides which model an enemy gets |
 | `views/hero.js` | hero model, `hero.sockets`, `animHero` (animates from `P`), cape, ghosts, punch-range indicator, charge auras |
@@ -65,12 +67,14 @@ Section headers inside files still start with `// ----------`.
 - **Load order:** modules should only *define* things at load time. Code that runs at load and calls into other modules can hit a not-yet-initialised import. Boot work goes in `main.js`.
 - Modules that only attach listeners must be imported for side effects in `main.js` (`import './ui/input.js'`), not reached by accident.
 - **Views:** gameplay works from the entity (`e.pos`, `e.vel`, `e.st`, `P`) and talks to its model only through the view contract in `src/views/index.js`: `root` (placement), `sockets` (head, chest, fistR, muzzles), `update`, `glow`, `part`/`detach` and a few per-type verbs. ESLint makes reading model internals (`m.legs`, `m.armorM`, `hero.head`…) outside `src/views/` an error. New visual behaviour goes into the view as a method; gameplay calls it where the event happens.
+- **Tuning:** a number that changes how the game feels goes in `TUNE` (`core/tuning.js`) and is read where it is used (`TUNE.dash.speed`, never copied into a local at load time), so the panel can change it live. Visual-only numbers (effect sizes, colours) stay in the code.
 - **Moving code between files:** use `node tools/relink.cjs . src/main.js moves.json` (see the header of that file). It moves whole statements and recomputes every file's imports/exports from scope analysis, so nothing is guessed from names. Then `npm run lint && npm test`.
 
+- Not in `TUNE` yet: the Rival's attack damage and timings (`enemies/rival.js`), knockback strengths, gravity `G`, item bonuses. Move them in when you start tuning them.
+
 ## History of the split
-Done in commits: git + Vite → ESLint + smoke test → step 0 (module + `gs`) → step 1 core → step 2 world → step 3 hero/enemies → step 4 powers/UI/`main.js` → views (phase 1: builders into `src/views/`; phase 2: the contract). Code was moved verbatim and pose code moved into views unchanged (no gameplay changes).
+Done in commits: git + Vite → ESLint + smoke test → step 0 (module + `gs`) → step 1 core → step 2 world → step 3 hero/enemies → step 4 powers/UI/`main.js` → views (phase 1: builders into `src/views/`; phase 2: the contract) → tuning file. Code was moved verbatim and pose code moved into views unchanged (no gameplay changes).
 
 ## Next steps
-1. Tuning file for gameplay-feel numbers (speeds, damage, cooldowns, knockback), maybe with a dev-only slider panel.
-2. Upgrade Three.js r128 → current via npm (colour management / lighting changes; `TOON`, post shader and InstancedMesh colours need checking).
-3. Then GLTF assets via a preloaded asset manifest (url, scale, rotation fix-up — current models face −Z, glTF faces +Z — bone→socket map, clip→action map), with the toon material swapped in. A GLTF view implements the same contract: `update` maps `e.st`/speed to animation clips, `part`/`detach` hide a limb on the skinned mesh and return a pre-cut limb mesh, and the jet needs its own breakup points instead of `JETPTS`.
+1. Upgrade Three.js r128 → current via npm (colour management / lighting changes; `TOON`, post shader and InstancedMesh colours need checking).
+2. Then GLTF assets via a preloaded asset manifest (url, scale, rotation fix-up — current models face −Z, glTF faces +Z — bone→socket map, clip→action map), with the toon material swapped in. A GLTF view implements the same contract: `update` maps `e.st`/speed to animation clips, `part`/`detach` hide a limb on the skinned mesh and return a pre-cut limb mesh, and the jet needs its own breakup points instead of `JETPTS`.

@@ -1,5 +1,6 @@
 import {renderer} from '../core/renderer.js';
 import {P,gs,keys} from '../core/state.js';
+import {TUNE} from '../core/tuning.js';
 import {clamp} from '../core/util.js';
 import {punch} from '../hero/combat.js';
 import {releaseGrab,startGrab,throwHeld} from '../hero/grab.js';
@@ -25,7 +26,7 @@ addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowLeft','ArrowR
  if(e.code==='Escape'&&gs.noLock){gs.state='pause';overlay('Paused','Take a breather.','Resume',true)}});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyQ')abRelease('ball');if(e.code==='KeyE')abRelease('beam');if(e.code==='Space')spaceUp();if(e.code.startsWith('Shift'))P.dashHeld=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;gs.rmb=gs.lmb=false;P.dashHeld=false;if(gs.grab)releaseGrab()});
-function spaceDown(){if(gs.grab||P.rag||P.intro)return;P.spaceT=0;if(!P.fly&&(P.grounded||P.jumps<2)){const up=P.pos.clone().normalize();P.vel.addScaledVector(up,14-P.vel.dot(up));if(!P.grounded)P.flipT=0;P.jumps=P.grounded?1:P.jumps+1;P.grounded=false}}
+function spaceDown(){if(gs.grab||P.rag||P.intro)return;P.spaceT=0;if(!P.fly&&(P.grounded||P.jumps<TUNE.move.jumps)){const up=P.pos.clone().normalize();P.vel.addScaledVector(up,TUNE.move.jump-P.vel.dot(up));if(!P.grounded)P.flipT=0;P.jumps=P.grounded?1:P.jumps+1;P.grounded=false}}
 function spaceUp(){if(P.fly&&P.spaceT<.2&&P.flyT>.35&&gs.state==='play')P.fly=false}
 function punchDown(){if(gs.state!=='play'||gs.grab||P.rag||P.intro)return;if(gs.HOLD){if(gs.HOLD.anim!==undefined&&gs.HOLD.anim<.62)return;throwHeld();return}gs.lmb=true;P.hold=0;punch(0)}
 function punchUp(){if(gs.lmb&&P.charge>.05){punch(P.charge)}gs.lmb=false;P.hold=0;P.charge=0}

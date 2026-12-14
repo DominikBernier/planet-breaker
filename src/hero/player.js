@@ -2,6 +2,7 @@ import {sfx} from '../audio/sound.js';
 import {G,R,SPH,fxMat} from '../core/constants.js';
 import {scene} from '../core/renderer.js';
 import {P,gs,items,keys} from '../core/state.js';
+import {TUNE} from '../core/tuning.js';
 import {$,V3,clamp,damp,orient,pick,rnd,rndDir} from '../core/util.js';
 import {capDist} from '../enemies/enemies.js';
 import {ragdollEnemy} from '../enemies/enemy-ragdolls.js';
@@ -40,24 +41,24 @@ function updPlayer(dt){
  if(wish.lengthSq()>1)wish.normalize();P.wish.copy(wish);
  P.dashT-=dt;P.dashCd-=dt;P.cd-=dt;P.punchT+=dt;P.comboT=(P.comboT||0)-dt;P.lgT=Math.max(0,(P.lgT||0)-dt);if(P.finT>0){P.finT-=dt;if(P.finT<=0){if(!P.rag&&!gs.grab)strike(0,P.finC===undefined?3:P.finC)}}P.flipT+=dt;P.heavyT+=dt;P.spaceT+=dt;P.throwT+=dt;P.impCd-=dt;
  {const was=P.ccd||0;P.ccd=Math.max(0,was-dt);if(was>0&&P.ccd<=0){hero.sockets.fistR.updateMatrixWorld(true);const fp=hero.sockets.fistR.getWorldPosition(new V3());fxSphere(fp,.9,0xffb36b,.35,.7);sparks(fp,12,5,[0xffd166,0xffb36b,0xfff1a8]);sfx('pickup',null,.35)}
-  FISTG.visible=P.ccd<=0&&gs.state==='play';if(FISTG.visible)FISTG.material.opacity=.38+.18*Math.sin(gs.T*5)}if(gs.lmb&&!gs.HOLD&&P.ccd<=0){P.hold+=dt;P.charge=clamp((P.hold-.22)/.8,0,1)}else P.charge=0;
+  FISTG.visible=P.ccd<=0&&gs.state==='play';if(FISTG.visible)FISTG.material.opacity=.38+.18*Math.sin(gs.T*5)}if(gs.lmb&&!gs.HOLD&&P.ccd<=0){P.hold+=dt;P.charge=clamp((P.hold-TUNE.punch.chargeStart)/TUNE.punch.chargeTime,0,1)}else P.charge=0;
  updGrab(dt);P.jolt=Math.max(0,(P.jolt||0)-dt);
  if(gs.grab){wish.set(0,0,0);P.wish.set(0,0,0)}
- if(!P.fly&&!gs.grab&&!P.rag&&keys.Space&&!P.grounded&&P.spaceT>.22)startFly(up);
- if(P.dashT>0&&P.dashHeld&&P.stam>0){P.dashT=Math.max(P.dashT,.05);P.stam=Math.max(0,P.stam-dt*.42);
+ if(!P.fly&&!gs.grab&&!P.rag&&keys.Space&&!P.grounded&&P.spaceT>TUNE.move.flyDelay)startFly(up);
+ if(P.dashT>0&&P.dashHeld&&P.stam>0){P.dashT=Math.max(P.dashT,.05);P.stam=Math.max(0,P.stam-dt*TUNE.dash.holdDrain);
   const want=P.fly?(P.wish3.lengthSq()?P.wish3.clone():camDir()):(wish.lengthSq()?wish.clone():P.fwd.clone());P.dashDir.lerp(want.normalize(),1-Math.exp(-4*dt)).normalize()}
- if(P.dashT>0)P.stamCd=.6;else{P.stamCd=(P.stamCd||0)-dt;if(P.stamCd<=0)P.stam=Math.min(1,P.stam+dt*.4)}
+ if(P.dashT>0)P.stamCd=TUNE.dash.regenDelay;else{P.stamCd=(P.stamCd||0)-dt;if(P.stamCd<=0)P.stam=Math.min(1,P.stam+dt*TUNE.dash.regen)}
  const dashing=P.dashT>0;if(dashing)P.dashTot+=dt;P.knockT-=dt;if(P.rag)updRag(dt);const knocked=P.knockT>0||P.rag>0;
  if(P.fly){P.flyT+=dt;
   const cd=camDir(),w3=new V3();if(keys.KeyW)w3.add(cd);if(keys.KeyS)w3.sub(cd);if(keys.KeyD)w3.add(right);if(keys.KeyA)w3.sub(right);
   if(keys.Space&&P.flyT>.25)w3.add(up);if(keys.KeyC)w3.sub(up);if(joy.x||joy.y)w3.addScaledVector(cd,-joy.y).addScaledVector(right,joy.x);if(gs.grab)w3.set(0,0,0);if(w3.lengthSq()>1)w3.normalize();P.wish3.copy(w3);
-  if(dashing)P.vel.copy(P.dashDir).multiplyScalar(46*altMul());else if(!knocked)P.vel.lerp(w3.multiplyScalar(flySpeed()*(P.ab?.15:1)),1-Math.exp(-3.5*dt));else P.vel.multiplyScalar(Math.exp(-1.2*dt));
+  if(dashing)P.vel.copy(P.dashDir).multiplyScalar(TUNE.dash.flySpeed*altMul());else if(!knocked)P.vel.lerp(w3.multiplyScalar(flySpeed()*(P.ab?.15:1)),1-Math.exp(-TUNE.move.flyAccel*dt));else P.vel.multiplyScalar(Math.exp(-1.2*dt));
   if(P.lgT>0&&!dashing&&!knocked){const k=P.lgT/P.lgT0,v=P.lgV*k,cur=P.vel.dot(P.lgD);if(cur<v)P.vel.addScaledVector(P.lgD,v-cur)}
   P.pos.addScaledVector(P.vel,dt);if(P.pos.length()>R+520)P.pos.setLength(R+520);
  }else{
   const vr=P.vel.dot(up),tan=P.vel.clone().addScaledVector(up,-vr);
-  if(dashing){P.dashDir.addScaledVector(up,-P.dashDir.dot(up)).normalize();tan.copy(P.dashDir).multiplyScalar(26)}
-  else if(!knocked)tan.lerp(wish.clone().multiplyScalar(runSpeed()*(P.ab?.15:1)*(P.wade||1)),1-Math.exp(-(P.grounded?14:5)*dt));
+  if(dashing){P.dashDir.addScaledVector(up,-P.dashDir.dot(up)).normalize();tan.copy(P.dashDir).multiplyScalar(TUNE.dash.speed)}
+  else if(!knocked)tan.lerp(wish.clone().multiplyScalar(runSpeed()*(P.ab?.15:1)*(P.wade||1)),1-Math.exp(-(P.grounded?TUNE.move.groundAccel:TUNE.move.airAccel)*dt));
   if(P.lgT>0&&!dashing&&!knocked){const k=P.lgT/P.lgT0,v=P.lgV*k,cur=tan.dot(P.lgD);if(cur<v)tan.addScaledVector(P.lgD,v-cur)}
   P.vel.copy(tan).addScaledVector(up,vr-G*dt);P.pos.addScaledVector(P.vel,dt)}
  up=P.pos.clone().normalize();const was=P.grounded,vIn=P.vel.dot(up);P.grounded=false;
@@ -80,7 +81,7 @@ function updPlayer(dt){
  if(dashing){P.ghostT-=dt;if(P.ghostT<=0){spawnGhost();P.ghostT=P.fly?.04:.06}}
  hero.root.position.copy(P.pos);orient(hero.root,up,P.fwd);if(P.rag)ragPose(up,dt)}
 const altMul=()=>1+clamp((P.pos.length()-R-30)/45,0,8);
-const flySpeed=()=>16*(1+.15*items.boots)*altMul();
+const flySpeed=()=>TUNE.move.fly*(1+.15*items.boots)*altMul();
 // opening dive: from the hero's spot in space straight down onto the planet, ending in a superhero landing
 const INTRO_TO=new V3(0,1,0);
 const FIRE=new THREE.Group();{const c=new THREE.Mesh(new THREE.ConeGeometry(1,1,18,1,true),fxMat(0xff7a2e,.55));c.material.side=THREE.DoubleSide;c.rotation.x=-Math.PI/2;c.position.z=1.2;c.scale.set(1.6,3.2,1.6);
@@ -116,9 +117,9 @@ function updIntro(dt){const I=P.intro;I.t+=dt;const up=P.pos.clone().normalize()
   if(P.introBoss){P.introBoss=false;setTimeout(()=>{if(!gs.boss&&!gs.bossDone)spawnBoss()},600)}}}
 function startFly(up){P.fly=true;P.flyT=0;P.vel.multiplyScalar(.4).addScaledVector(up,5);fxRing(P.pos.clone(),up,3.5,0xffffff,.35,.5);dust(P.pos.clone(),2,2);sfx('whoosh')}
 function land(up){P.fly=false;P.flipT=9;fxRing(P.pos.clone().addScaledVector(up,.1),up,2.5,0xffffff,.3,.3)}
-function startDash(){if(gs.state!=='play'||P.rag||P.intro||P.stam<.12||P.dashT>0)return;P.stam-=.12;P.dashHeld=true;
+function startDash(){if(gs.state!=='play'||P.rag||P.intro||P.stam<TUNE.dash.cost||P.dashT>0)return;P.stam-=TUNE.dash.cost;P.dashHeld=true;
  const d=P.fly?(P.wish3.lengthSq()?P.wish3.clone():camDir()):(P.wish.lengthSq()?P.wish.clone():P.fwd.clone());
- P.dashDir.copy(d).normalize();P.dashId=(P.dashId||0)+1;P.dashT=.18;P.dashTot=0;
+ P.dashDir.copy(d).normalize();P.dashId=(P.dashId||0)+1;P.dashT=TUNE.dash.time;P.dashTot=0;
  fxRing(P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2),P.dashDir,P.fly?4.5:2.5,0xffffff,.3,.6);sfx('whoosh')}
 // dashing carves a tunnel through anything in the way and keeps you going until you are out
 function dashSmash(up){

@@ -2,6 +2,7 @@ import {sfx} from '../audio/sound.js';
 import {DISC,RINGG,SPH,fxMat,mat} from '../core/constants.js';
 import {TOON,scene} from '../core/renderer.js';
 import {P,gs,items} from '../core/state.js';
+import {TUNE} from '../core/tuning.js';
 import {V3,ZAX,_c,_v,_v2,_w,clamp,damp,orient,perp,pick,rnd,rndDir} from '../core/util.js';
 import {capDist} from '../enemies/enemies.js';
 import {fxBeam,fxRing} from '../fx/effects.js';
@@ -84,7 +85,7 @@ function animHero(dt){
   Object.assign(t,{thL:a*.85*s,thR:-a*.85*s,knL:-(.15+1.2*Math.max(0,b))*s,knR:-(.15+1.2*Math.max(0,-b))*s,shLx:-a*.75*s,shRx:a*.75*s,elL:.35+.7*s,elR:.35+.7*s,tx:-.22*s,ty:a*.15*s,hy:.95+Math.abs(b)*.08*s-.04*s})}
  if(P.swim&&!P.rag&&P.dashT<=0){const a=Math.sin(gs.T*(s>.05?6:3)),b=Math.cos(gs.T*(s>.05?6:3));Object.assign(t,s>.05?{tx:-.9,hy:.92,shLx:1.6+a*.9,shRx:1.6-a*.9,shLz:-.5,shRz:.5,elL:.4,elR:.4,thL:.25+a*.5,knL:-.3,thR:.25-a*.5,knR:-.3}:{tx:-.1,hy:.95,shLx:.35,shRx:.35,shLz:-1.1-a*.25,shRz:1.1+a*.25,elL:.5,elR:.5,thL:.35+a*.3,knL:-.6,thR:.1-a*.3,knR:-.5})}
  if(P.intro)Object.assign(t,P.intro.t<.45?{shLx:.4,shRx:.4,elL:1.6,elR:1.6,shLz:.2,shRz:-.2,hx:P.intro.hx}:{thL:0,knL:-.05,thR:0,knR:-.05,shLx:3.05,shRx:3.05,shLz:.12,shRz:-.12,elL:0,elR:0,tx:0,hx:P.intro.hx});
- if(P.ab&&P.ab.kind==='ball'){const q=Math.min(1,P.ab.t/1.7);Object.assign(t,{shLx:1.2+gs.pitch*.6,shRx:1.2+gs.pitch*.6,shLz:.4,shRz:-.4,elL:.75-q*.3,elR:.75-q*.3,tx:-.15,hy:.9,thL:.35,knL:-.6,thR:.35,knR:-.6,legW:.14})}
+ if(P.ab&&P.ab.kind==='ball'){const q=Math.min(1,P.ab.t/TUNE.specials.chargeTime);Object.assign(t,{shLx:1.2+gs.pitch*.6,shRx:1.2+gs.pitch*.6,shLz:.4,shRz:-.4,elL:.75-q*.3,elR:.75-q*.3,tx:-.15,hy:.9,thL:.35,knL:-.6,thR:.35,knR:-.6,legW:.14})}
  if(P.ab&&P.ab.kind==='beam')Object.assign(t,{shRx:-.6,elR:1.7,shRz:.3,shLx:1.0,elL:1.3,shLz:.1,ty:-.6,tx:-.1,thL:.45,knL:-.6,thR:-.3,knR:-.3});
  if(gs.PB&&gs.PB.fade<0)Object.assign(t,{shRx:Math.PI/2+gs.pitch*.9,elR:0,shRz:0,shLx:-.3,elL:1.4,ty:.3,tx:-.1,thL:.45,knL:-.6,thR:-.35,knR:-.3});
  else if((P.abT=(P.abT===undefined?9:P.abT+dt))<.35&&!P.ab)Object.assign(t,{shLx:1.55+gs.pitch,shRx:1.55+gs.pitch,elL:0,elR:0,shLz:.15,shRz:-.15,tx:-.25});
@@ -159,7 +160,7 @@ function updGhosts(dt){for(const gh of ghosts){gh.t+=dt;gh.m.opacity=Math.max(0,
 const ret=new THREE.Mesh(RINGG,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.3,depthTest:false,depthWrite:false}));
 const retDisc=new THREE.Mesh(DISC,new THREE.MeshBasicMaterial({color:0xffb36b,transparent:true,opacity:.06,depthTest:false,depthWrite:false}));
 ret.renderOrder=retDisc.renderOrder=10;scene.add(ret,retDisc);
-const runSpeed=()=>9*(1+.15*items.boots),punchRad=()=>2.3*(1+.15*items.knuckles)+1.3*items.core,punchDmg=()=>20*(1+.25*items.knuckles);
+const runSpeed=()=>TUNE.move.run*(1+.15*items.boots),punchRad=()=>TUNE.punch.radius*(1+.15*items.knuckles)+1.3*items.core,punchDmg=()=>TUNE.punch.dmg*(1+.25*items.knuckles);
 const curRad=()=>punchRad()*(1+.9*P.charge);
 function camDir(){const up=P.pos.clone().normalize(),r=new V3().crossVectors(P.fwd,up).normalize();return P.fwd.clone().applyAxisAngle(r,gs.pitch)}
 const punchPoint=rad=>P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.35).addScaledVector(camDir(),1.3+rad*.6);

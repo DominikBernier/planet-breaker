@@ -1,5 +1,6 @@
 import {sfx} from '../audio/sound.js';
 import {P,gs,items} from '../core/state.js';
+import {TUNE} from '../core/tuning.js';
 import {V3,clamp,rnd,rndDir} from '../core/util.js';
 import {capDist,damageEnemy} from '../enemies/enemies.js';
 import {ragShock,ragdollEnemy} from '../enemies/enemy-ragdolls.js';
@@ -18,9 +19,9 @@ import {splash,waterDepth} from '../world/water.js';
 // quick punches chain into a 4-hit combo: jab, cross, uppercut, then a heavy lunging finisher
 function punch(hc){ // hc 0 = quick jab, >0 = charged smash (0..1)
  if(gs.state!=='play'||(!hc&&(P.cd>0||P.finT>0)))return;hc=hc||0;
- if(hc>0){P.ccd=3;P.cd=.45;P.punchT=0;P.side=1;P.heavyT=0;P.combo=-1;strike(hc,0);return}
- const c=(P.comboT>0&&P.combo>=0&&P.combo<3)?P.combo+1:0;P.combo=c;P.comboT=.75;P.punchT=0;P.side=c%2;
- lunge(c);if(c<3){P.cd=.24;P.finT=.06;P.finC=c}else{P.cd=.62;P.finT=.1;P.finC=3;P.heavyT=-.1;sfx('whoosh',null,.6)}}
+ if(hc>0){P.ccd=TUNE.punch.chargedCooldown;P.cd=TUNE.punch.chargedRecover;P.punchT=0;P.side=1;P.heavyT=0;P.combo=-1;strike(hc,0);return}
+ const c=(P.comboT>0&&P.combo>=0&&P.combo<3)?P.combo+1:0;P.combo=c;P.comboT=TUNE.punch.comboWindow;P.punchT=0;P.side=c%2;
+ lunge(c);if(c<3){P.cd=TUNE.punch.jabCooldown;P.finT=.06;P.finC=c}else{P.cd=TUNE.punch.finisherCooldown;P.finT=.1;P.finC=3;P.heavyT=-.1;sfx('whoosh',null,.6)}}
 // each combo hit steps into the punch; if an enemy is close in front, the step closes the gap to it
 function lunge(c){const up=P.pos.clone().normalize(),f=camDir(),fl=P.fly?f.clone():f.clone().addScaledVector(up,-f.dot(up)).normalize();
  let d=[1.6,1.9,1.3,3.2][c],dir=fl,best=null,bd=7.5;
@@ -29,7 +30,7 @@ function lunge(c){const up=P.pos.clone().normalize(),f=camDir(),fl=P.fly?f.clone
  if(best){if(!P.fly)best.addScaledVector(up,-best.dot(up));const l=best.length();dir=best.divideScalar(l||1);d=clamp(l-1.7,0,c===3?5:4)}
  P.lgD=dir;P.lgT0=P.lgT=c===3?.18:.13;P.lgV=2*d/P.lgT0} // finisher: short wind-up, then the hit
 function strike(hc,c){if(gs.state!=='play')return;const fin=c===3,hk=fin?.55:hc;
- const up=P.pos.clone().normalize(),dir=camDir(),rad=punchRad()*(1+.9*hk)*(c===2?1.1:1),pp=punchPoint(rad).addScaledVector(up,c===2?.7:0),dmg=punchDmg()*(fin?3:c===2?1.3:1)*(1+3*hc);let hit=0;hc=hk;
+ const up=P.pos.clone().normalize(),dir=camDir(),rad=punchRad()*(1+.9*hk)*(c===2?1.1:1),pp=punchPoint(rad).addScaledVector(up,c===2?.7:0),dmg=punchDmg()*(fin?TUNE.punch.finisherMul:c===2?TUNE.punch.uppercutMul:1)*(1+TUNE.punch.chargeMul*hc);let hit=0;hc=hk;
  if(fin){P.heavyT=0}
  const cells=carveAll(pp,rad,hc?.9:.75,dir,1+hc)+carvePieces(pp,rad+.3,2+hc*3);if(cells)hit++;knockProps(pp,rad+1.2+hc*2,14+hc*12,dir);
  const sup=hc>0&&!fin&&P.dashT>0;

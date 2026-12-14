@@ -2,6 +2,7 @@ import {sfx} from '../audio/sound.js';
 import {CELLG,CRK,G,R,S,cmat} from '../core/constants.js';
 import {scene} from '../core/renderer.js';
 import {P,dirty,gs} from '../core/state.js';
+import {TUNE} from '../core/tuning.js';
 import {Q4,V3,_c,_m,_o,_q,_v,clamp,damp,orient,perp,pick,rnd,rndDir} from '../core/util.js';
 import {capDist,damageArea,damageEnemy} from '../enemies/enemies.js';
 import {ragShock} from '../enemies/enemy-ragdolls.js';
@@ -112,14 +113,14 @@ function ripGround(p,s){knockProps(p,s*2.2,8);const up=p.clone().normalize(),m=n
  crater(p.clone().setLength(GR(p)),s*1.3+.5,s*.9);burst(p,0x3f9c8c,14,.6,9);dust(p,s*1.2,3,0x9a8fb0);sparks(p,14,10);gs.shake=Math.max(gs.shake,.3);impactFrame(p,0);sfx('rip');
  gs.HOLD={kind:'rock',obj:m,lift:3+s*1.5,impactR:1.6+s*1.35,dmg:40+s*45,col:0x3f9c8c,s,anim:0,start:m.position.clone(),s0:s,from:'ground'}}
 function dropHeld(){const h=gs.HOLD;gs.HOLD=null;h.vel=P.vel.clone();h.spin=rndDir();h.t=0;markThrown(h);gs.thrown.push(h)}
-function throwHeld(){if(!gs.HOLD)return;const h=gs.HOLD;gs.HOLD=null;h.fromSpace=P.pos.length()-R>180;const up=P.pos.clone().normalize(),dir=camDir();h.vel=dir.multiplyScalar(46).addScaledVector(up,4).add(P.vel.clone().multiplyScalar(.5));
+function throwHeld(){if(!gs.HOLD)return;const h=gs.HOLD;gs.HOLD=null;h.fromSpace=P.pos.length()-R>180;const up=P.pos.clone().normalize(),dir=camDir();h.vel=dir.multiplyScalar(TUNE.throw.speed).addScaledVector(up,4).add(P.vel.clone().multiplyScalar(.5));
  h.spin=rndDir();h.t=0;markThrown(h);gs.thrown.push(h);P.throwT=0;sfx('whoosh');fxRing(h.obj.position.clone(),h.vel.clone().normalize(),2.5,0xffffff,.25,.5)}
 function grabRival(e){pfxOff(e);e.held=true;e.vel.set(0,0,0);e.close=0;if(e.ball){gs.world.remove(e.ball);e.ball=null}if(e.orbB){gs.world.remove(e.orbB);e.orbB=null}if(e.beam){e.beam.fade=0}e.st='stun';e.t=0;
  gs.HOLD={kind:'rival',e,obj:e.m.root,impactR:5.5,dmg:180,col:0x8a1a3a,t:0,cd:0};sparks(e.pos.clone(),16,10);impactFrame(e.pos.clone(),0);sfx('hit');toast('Got him!','Smash him through buildings or slam him into the ground (dash for a bigger slam)');}
 function groundBlast(p,big,ex,eDmg){const up=p.clone().normalize(),k=big?1:0;
  crater(p,big?11:6.5,big?3.8:2.3);carveAll(p,big?8.5:5,.7,null,1.7);carvePieces(p,big?9:5.5,8);knockProps(p,big?26:15,big?32:22);
  for(const c of gs.cars)if(!c.dead&&!c.fly&&c.g.position.distanceTo(p)<(big?22:12))launchCar(c,c.g.position.clone().sub(p).normalize());
- for(const o of gs.enemies)if(o!==ex&&!o.ko&&!o.thrown&&!o.held&&capDist(o,p)<(big?14:9)){if(o.type==='rival'){o.hp-=60;o.flash=.15;if(o.hp<=0)bossDie(o)}else damageEnemy(o,eDmg||250,o.pos.clone().sub(p).normalize())}
+ for(const o of gs.enemies)if(o!==ex&&!o.ko&&!o.thrown&&!o.held&&capDist(o,p)<(big?14:9)){if(o.type==='rival'){o.hp-=60;o.flash=.15;if(o.hp<=0)bossDie(o)}else damageEnemy(o,eDmg||TUNE.throw.blastDmg,o.pos.clone().sub(p).normalize())}
  const c=p.clone().addScaledVector(up,1.2);impactFrame(c,1);gs.hitstop=big?.18:.11;gs.shake=big?1.2:.75;starFlash(c,big?22:11,0xffffff,.28);
  fxRing(p.clone().addScaledVector(up,.3),up,big?30:16,0xffffff,big?.7:.5,.7);fxRing(p.clone().addScaledVector(up,.5),up,big?18:9,big?0xff9b5a:0xffd9b8,big?.55:.4,.6);
  fxSphere(c,big?13:6,0xffb36b,big?.5:.35,.55);if(big){fxSphere(c,7,0xffffff,.25,.8);fxRing(c,up,40,0xffd166,.9,.35)}
@@ -132,9 +133,9 @@ function rivalSlam(e,p,big){gs.HOLD=null;e.held=false;const up=p.clone().normali
 // ram a held soldier or tank into the ground with a dash: shockwave and area damage
 function heldBlast(p,ground){const h=gs.HOLD;gs.HOLD=null;const up=p.clone().normalize(),big=h.impactR>=4.5,o=h.obj;
  gs.world.remove(o);h.vel=P.dashDir.clone().multiplyScalar(30);shatterHeld(h,p.clone().addScaledVector(P.dashDir,-2));const cols=h.cols||[h.col];for(let i=0;i<Math.min(16,(h.n||30));i++)chunk(o.position.clone().add(rndDir().multiplyScalar(h.impactR*.4)),rndDir().multiplyScalar(rnd(6,16)).addScaledVector(up,rnd(5,14)),rnd(.4,1.1),cols[i%cols.length]);
- if(ground)groundBlast(p,big,null,big?400:250);
+ if(ground)groundBlast(p,big,null,big?TUNE.throw.bigBlastDmg:TUNE.throw.blastDmg);
  else{carveAll(p,big?9:6,.8,P.dashDir,1.8);carvePieces(p,big?9.5:6.5,8);const c=p.clone();impactFrame(c,1);gs.hitstop=big?.18:.11;gs.shake=big?1.2:.75;starFlash(c,big?22:12,0xffffff,.28);fxSphere(c,big?13:7,0xffb36b,big?.5:.35,.55);fxRing(c,P.dashDir,big?24:14,0xffffff,.6,.6);
-  sparks(c,big?170:80,big?36:22);dust(c,big?9:5,big?8:4);knockProps(c,big?24:14,30);for(const e of gs.enemies)if(!e.ko&&!e.thrown&&!e.held&&capDist(e,c)<(big?13:8)){if(e.type==='rival'){e.hp-=80;e.flash=.15;if(e.hp<=0)bossDie(e)}else damageEnemy(e,big?400:250,e.pos.clone().sub(c).normalize())}
+  sparks(c,big?170:80,big?36:22);dust(c,big?9:5,big?8:4);knockProps(c,big?24:14,30);for(const e of gs.enemies)if(!e.ko&&!e.thrown&&!e.held&&capDist(e,c)<(big?13:8)){if(e.type==='rival'){e.hp-=80;e.flash=.15;if(e.hp<=0)bossDie(e)}else damageEnemy(e,big?TUNE.throw.bigBlastDmg:TUNE.throw.blastDmg,e.pos.clone().sub(c).normalize())}
   sfx('heavy',c);sfx('boom',c)}
  P.dashT=Math.min(P.dashT,.05);P.dashHeld=false}
 const bigHeld=()=>gs.HOLD&&(gs.HOLD.kind==='bld'||gs.HOLD.kind==='rock')&&gs.HOLD.impactR>=3.2&&(gs.HOLD.anim===undefined||gs.HOLD.anim>=.62);
