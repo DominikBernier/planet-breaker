@@ -25,9 +25,9 @@ canvas{display:block}
 .hpw{position:relative;width:min(300px,70vw);height:22px;background:var(--panel);border:1px solid #ffffff30;border-radius:4px;overflow:hidden}
 #hpb{height:100%;width:100%;background:linear-gradient(90deg,#c2185b,var(--hp));transition:width .15s}
 #hpt{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:700}
-#stw{width:min(300px,70vw);height:7px;margin-top:4px;background:var(--panel);border:1px solid #ffffff30;border-radius:3px;overflow:hidden}
-#stb{display:block;height:100%;width:100%;background:#7ff5e9;transition:width .1s}
-#stw.low #stb{background:#ff8a5c}
+#stw{display:flex;gap:4px;width:min(300px,70vw);height:9px;margin-top:4px}
+#stw i{flex:1;transform:skewX(-20deg);background:linear-gradient(90deg,#7ff5e9 calc(var(--f,1)*100%),var(--panel) 0);border:1px solid #ffffff40;border-radius:2px}
+#stw.low i{border-color:#ff8a5c}
 body.touch #stw{width:min(220px,40vw)}
 #items{display:flex;flex-wrap:wrap;gap:6px}
 #abcd{display:flex;gap:6px;margin-bottom:6px}#abcd .ab{background:var(--panel);border:1px solid #ffffff30;border-radius:4px;padding:3px 8px;font-size:13px}#abcd .ab b{color:var(--acc);margin-right:5px}#abcd .ab.cd{opacity:.55}
@@ -101,7 +101,7 @@ body.touch .hpw{width:min(220px,40vw);height:18px}
 <div id="hud">
   <div class="top"><div id="lv">Planet 1 · Metro</div><div id="obj"></div></div>
   <div id="bossbar"><span id="bossname">The Rival</span><div><i id="bossb"></i></div></div>
-  <div class="bot"><div class="bars"><div class="hpw"><div id="hpb"></div><span id="hpt"></span></div><div id="stw"><i id="stb"></i></div></div><div id="abcd"></div><div id="items"></div></div>
+  <div class="bot"><div class="bars"><div class="hpw"><div id="hpb"></div><span id="hpt"></span></div><div id="stw"></div></div><div id="abcd"></div><div id="items"></div></div>
   <div id="toast"></div><div id="prompt"></div><div id="jetw"></div><div id="lms"></div><div id="shellw">INCOMING TANK SHELL</div><div id="shellmark">!</div><div id="target">TARGETED · DASH TO BREAK THE LOCK</div><div id="bossmark"></div><div id="cross"></div><div id="hurt"></div>
 </div>
 <div id="touch"><div id="lookpad"></div><div id="joyzone"></div><div id="joy"><div id="knob"></div></div>
@@ -121,8 +121,8 @@ body.touch .hpw{width:min(220px,40vw);height:18px}
     <kbd>Right click</kbd><span>Snatch a soldier. Hold it on a heavy soldier, tank or car to wrestle it up, or on a wall or the ground to strain and rip out a bigger chunk (you can't move while straining)</span>
     <kbd>Left click</kbd><span>While holding something: throw it (right click drops it)</span>
     <kbd>Space</kbd><span>Jump, again in the air to flip. Hold it after jumping to fly</span>
-    <kbd>Flying</kbd><span>Fly where you look. Space rises, C sinks, tap Space to drop</span>
-    <kbd>Shift</kbd><span>Hold to dash for as long as your stamina lasts, smashing through buildings</span>
+    <kbd>Flying</kbd><span>Fly where you look. You build up speed as you go: the faster you are, the harder you smash through buildings and enemies. Space rises, C sinks, tap Space to drop</span>
+    <kbd>Shift</kbd><span>Dash: spends a charge (they refill over time). In the air each one makes you pick up speed faster</span>
     <kbd>M / Esc</kbd><span>Sound on or off / pause</span>
   </div>
   <p class="note" id="note">Desktop with keyboard and mouse. If the mouse won't lock, hold the middle button to look around.</p>

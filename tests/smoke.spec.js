@@ -124,6 +124,88 @@ test('game boots and every major system runs without errors', async ({ page }) =
     await run(60, 'pb.startDash()');
   });
 
+  await test.step('flight: speed builds up in stages, dashes are charges, speed smashes buildings', async () => {
+    await free();
+    const r = await page.evaluate(() => {
+      const pb = window.__pb, P = pb.P, out = {};
+      const key = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
+      const step = n => { for (let i = 0; i < n; i++) { P.hp = P.max; P.rag = 0; P.knockT = 0; pb.step(1 / 60); } };
+      const air = h => { P.fly = true; P.flyT = 1; P.boostT = 0; P.pos.setLength(150 + h); P.vel.set(0, 0, 0); pb.setPitch(0); };
+      key('ShiftLeft', false); air(70);
+      P.charges = 3; key('KeyW', true); step(60); out.early = P.stage; step(600); out.late = P.stage; out.fast = P.vel.length();
+      key('KeyW', false); step(30); out.glide = P.vel.length();
+      air(70); P.charges = 3; key('KeyW', true); pb.startDash(); out.charges = P.charges; step(60); out.dashed = P.vel.length(); out.spent = P.charges; step(200); out.refilled = P.charges; key('KeyW', false);
+      // straight through a building at each end of the scale
+      const hit = v => { const b = pb.buildings.filter(b => !b.dead && !b.lm && b.ny > 20).sort((a, c) => c.alive - a.alive)[0], up = b.mid.clone().normalize(), d = pb.perp(up), a0 = b.alive;
+        P.fwd.copy(d); P.pos.copy(b.mid).addScaledVector(d, -(Math.max(b.nx, b.nz) / 2 + 6)); const l = b.mid.length(); air(0); P.pos.setLength(l); P.vel.copy(d).multiplyScalar(v); step(50); return a0 - b.alive; };
+      out.slow = hit(pb.TUNE.flight.maxSpeed * 0.32); out.top = hit(pb.TUNE.flight.maxSpeed);
+      return out;
+    });
+    expect(r.early, 'still slow after a second').toBeLessThan(3);
+    expect(r.late, 'top stage without dashing').toBe(4);
+    expect(r.glide, 'keeps most of the speed right after letting go').toBeGreaterThan(r.fast * 0.6);
+    expect([r.charges, r.spent, r.refilled]).toEqual([2, 2, 3]);
+    expect(r.dashed, 'a dash leaves him fast').toBeGreaterThan(40);
+    expect(r.slow, 'stage 1 makes a hole').toBeGreaterThan(0);
+    expect(r.top, 'stage 4 destroys far more').toBeGreaterThan(r.slow * 4);
+  });
+
+  await test.step('mid speed shoves enemies, high speed kills; the hero faces where he flies; dashes lunge', async () => {
+    await free();
+    const r = await page.evaluate(() => {
+      const pb = window.__pb, P = pb.P, out = {};
+      const key = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
+      const air = v => { P.hp = P.max; P.rag = 0; P.knockT = 0; P.fly = true; P.flyT = 1; P.boostT = 0; P.dashT = 0; P.dashBuf = 0; P.aimT = 0; P.punchT = 9; P.charges = 3; P.pos.setLength(220); pb.setPitch(0); P.vel.copy(P.fwd).multiplyScalar(v); };
+      const step = n => { for (let i = 0; i < n; i++) { P.hp = P.max; pb.step(1 / 60); } };
+      const ram = (type, v) => { air(v); const e = pb.spawnEnemy(type, P.pos.clone().addScaledVector(P.fwd, 6)), d = P.fwd.clone(), p0 = e.pos.clone(); key('KeyW', true); step(30); key('KeyW', false);
+        const o = { alive: !e.ko && !e.dead, moved: e.pos.clone().sub(p0).dot(d) }; e.dead = true; pb.gs.enemies = pb.gs.enemies.filter(x => x !== e); return o; };
+      out.s1 = ram('soldier', 33); out.s2 = ram('soldier', 57); out.t2 = ram('tank', 57); out.s3 = ram('soldier', 85);
+      air(0); key('KeyD', true); step(90); out.strafe = P.face.dot(P.vel.clone().normalize()); out.strafeAim = P.face.dot(P.fwd);
+      pb.punch(); step(12); out.punch = P.face.dot(P.fwd); key('KeyD', false);
+      const travel = dash => { air(98); key('KeyW', true); step(2); const p0 = P.pos.clone(); if (dash) pb.startDash(); step(15); key('KeyW', false); return P.pos.distanceTo(p0); };
+      out.lunge = travel(true) - travel(false);
+      air(20); pb.startDash(); pb.startDash(); step(30); out.buffered = P.charges; P.charges = 0; P.dashT = 0; const no = P.dashNo; pb.startDash(); out.denied = P.dashNo - no;
+      return out;
+    });
+    for (const k of ['s1', 's2', 't2']) { expect(r[k].alive, k + ' survives').toBe(true); expect(r[k].moved, k + ' is pushed back').toBeGreaterThan(2); }
+    expect(r.s3.alive, 'stage 3 kills a soldier').toBe(false);
+    expect(r.strafe, 'faces his flight direction').toBeGreaterThan(0.9);
+    expect(r.strafeAim).toBeLessThan(0.5);
+    expect(r.punch, 'turns to the aim when punching').toBeGreaterThan(0.9);
+    expect(r.lunge, 'a dash jumps ahead even at top speed').toBeGreaterThan(5);
+    expect(r.buffered, 'a second press during a dash is kept').toBe(1);
+    expect(r.denied).toBe(1);
+  });
+
+  await test.step('low fast flight digs a trench, and the hero can look straight down in the air', async () => {
+    await free();
+    const r = await page.evaluate(() => {
+      const pb = window.__pb, P = pb.P, V = pb.THREE.Vector3, out = {};
+      const key = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
+      // a dry stretch of open ground
+      let n, t;
+      for (let i = 0; i < 20000; i++) {
+        n = new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(); t = pb.perp(n);
+        const ok = [0, 1, 2, 3].every(k => { const q = n.clone().multiplyScalar(150).addScaledVector(t, k * 12).setLength(150); return Math.abs(pb.hAt(q)) < 2 && !pb.waterDepth(q) && pb.buildings.every(b => b.mid.distanceTo(q) > 22); });
+        if (ok) break;
+      }
+      const spot = n.clone().multiplyScalar(150).addScaledVector(t, 18);
+      const pass = (h, v) => { const a = pb.hAt(spot); P.fly = true; P.flyT = 1; P.boostT = 0; P.dig = null; P.rag = 0; P.knockT = 0; P.pos.copy(n).setLength(150 + pb.hAt(n) + h); P.fwd.copy(t); pb.setPitch(0); P.vel.copy(t).multiplyScalar(v);
+        key('KeyW', true); for (let i = 0; i < 30 / v * 60; i++) { P.hp = P.max; P.vel.setLength(v); pb.step(1 / 60); } key('KeyW', false); return pb.hAt(spot) - a; };
+      out.high = pass(20, 99); out.slow = pass(1.5, 25); out.fast = pass(1.5, 99); out.again = pass(1.5, 99);
+      const down = () => { for (let i = 0; i < 40; i++) dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowDown' })); return pb.gs.pitch; };
+      P.fly = true; P.pos.setLength(270); P.vel.set(0, 0, 0); out.airPitch = down();
+      pb.setPitch(0); P.fly = false; P.pos.setLength(150 + pb.hAt(P.pos)); out.footPitch = down();
+      return out;
+    });
+    expect(Math.abs(r.high), 'high up leaves the ground alone').toBeLessThan(0.05);
+    expect(Math.abs(r.slow), 'slow flight does not dig').toBeLessThan(0.05);
+    expect(r.fast, 'fast and low digs').toBeLessThan(-1);
+    expect(r.again, 'a second pass does not keep digging deeper').toBeGreaterThan(-1);
+    expect(r.airPitch).toBeLessThan(-1.5);
+    expect(r.footPitch).toBeCloseTo(-1.1, 2);
+  });
+
   await test.step('specials: ball, beam, laser', async () => {
     // A used special goes on cooldown, so a cooldown > 0 proves it fired.
     // Enemies can knock the hero over mid-charge (cancelling it), so allow a few tries.

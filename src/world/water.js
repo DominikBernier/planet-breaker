@@ -9,7 +9,7 @@ import {THREE} from '../lib/three.js';
 import {splat} from '../views/fx-models.js';
 import {groundEditBegin,groundEditEnd} from '../views/ground.js';
 import {addDanger,launchCar} from './cars.js';
-import {GDX,GDY,GDZ,GR,HH,HMAP,HMASK,HW,_hn,hAt,stamp} from './terrain.js';
+import {FUR,GDX,GDY,GDZ,GR,HH,HMAP,HMASK,HW,_hn,hAt,stamp} from './terrain.js';
 // ---------- water: a depth field on the height-map grid. it flows downhill cell to cell, rivers refill to their level,
 // so craters near water flood, blasts throw it out and it rushes back in
 const WL=-.85,WAT=new Float32Array(HW*HH),WSRC=new Uint8Array(HW*HH),WACT=new Uint8Array(HW*HH);let walist=[],wAcc=0,WT=[];const WTS=24,WNX=HW/WTS,WNY=Math.ceil(HH/WTS);
@@ -73,4 +73,13 @@ function crater(p,rad,depth){const n=p.clone().normalize(),edit=groundEditBegin(
  if(typeof waterBlast==='function')waterBlast(n,rad);if(typeof addDanger==='function')addDanger(p,rad+30);for(const c of gs.cars)if(!c.dead&&!c.fly&&!c.held&&!c.thrown&&c.pos.distanceTo(p)<rad+2){const o=c.pos.clone().sub(p);o.addScaledVector(n,-o.dot(n));launchCar(c,o.lengthSq()>.01?o.normalize():rndDir())}
  stamp(n,(rad+5)/R,(i,d)=>{const f=d<rad?-depth*Math.cos(d/rad*Math.PI/2)**1.5:0,rim=d>rad*.75&&d<rad+5?1.6*Math.sin((d-rad*.75)/(rad*.25+5)*Math.PI):0;HMAP[i]=Math.min(HMAP[i],0)+f+rim;HMASK[i]=4});
  groundEditEnd(edit,n,rad)}
-export {WAT,crater,drop,initWater,splash,updDrops,updWater,wake,walist,waterDepth,waterR};
+// plough a furrow from a to b (half-width w): a rounded channel with the dirt pushed up in a bank on each side
+function trench(a,b,w,depth){const mid=a.clone().add(b).multiplyScalar(.5),n=mid.normalize(),A=a.clone().setLength(R),ab=b.clone().setLength(R).sub(A),L2=ab.lengthSq()||1,half=Math.sqrt(L2)/2,bank=w*.95,rad=half+w+bank;
+ const at=(x,y,z)=>{const t=((x-A.x)*ab.x+(y-A.y)*ab.y+(z-A.z)*ab.z)/L2,k=clamp(t,0,1);return{t,d:Math.hypot(x-A.x-ab.x*k,y-A.y-ab.y*k,z-A.z-ab.z*k)}};
+ const edit=groundEditBegin(n,rad);
+ stamp(n,rad/R,i=>{const{t,d}=at(GDX[i]*R,GDY[i]*R,GDZ[i]*R),o=FUR[i];let v=o;
+  if(d<w)v=Math.min(o,-depth*Math.cos(d/w*Math.PI/2)**.8);else if(d<w+bank&&t>=0&&t<=1&&o>=0)v=Math.max(o,depth*.5*Math.sin((d-w)/bank*Math.PI)*(.7+.6*Math.abs(Math.sin(i*12.9898))));
+  if(v!==o){FUR[i]=v;HMAP[i]+=v-o;if(WAT[i]>0)wDirty(i);wWake(i)}});
+ groundEditEnd(edit,n,rad,p=>{const d=at(p.x*R,p.y*R,p.z*R).d;return d<w?{s:.5,c:DUG}:d<w+bank?{s:.5*(1-(d-w)/bank),c:BANK}:null})}
+const DUG=[.27,.17,.2],BANK=[.5,.36,.3];
+export {WAT,crater,drop,initWater,splash,trench,updDrops,updWater,wake,walist,waterDepth,waterR};

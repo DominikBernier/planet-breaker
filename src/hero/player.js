@@ -11,9 +11,10 @@ import {spawnBoss} from '../enemies/spawn.js';
 import {burst,chunk,dust} from '../fx/debris.js';
 import {fxRing,fxSphere} from '../fx/effects.js';
 import {strike} from './combat.js';
+import {airAt,carryRound,digTrench,flightGround,flightSmash,flyBoost,flyVelocity,updBank,updCharges,updStage} from './flight.js';
 import {bigHeld,cancelGrab,dropHeld,enemySlam,heldBlast,updGrab} from './grab.js';
 import {ragGround,ragSmash,ragdoll,updRag} from './ragdoll.js';
-import {abCancel} from '../powers/specials.js';
+import {LZ,abCancel} from '../powers/specials.js';
 import {impactFrame,sparks,starFlash} from '../render/look.js';
 import {overlay} from '../ui/hud.js';
 import {joy} from '../ui/touch.js';
@@ -30,44 +31,44 @@ const _nA=new V3();
 function updPlayer(dt){
  if(P.intro){updIntro(dt);return}
  let up=P.pos.clone().normalize();
- {const alt=P.pos.length()-R;if(alt>190)P.wasSpace=true;const diving=P.wasSpace&&P.dashT>0&&P.fly&&P.dashDir.dot(up)<-.45&&alt<230;
-  P.heat=clamp((P.heat||0)+(diving?dt*.7:-dt*1.6),0,1);if(P.heat>.2&&diving){P.stam=Math.min(1,P.stam+dt*.9);P.dashT=Math.max(P.dashT,.1)}
-  fireAt(FIRE,P.pos.clone().addScaledVector(up,1),P.vel,P.heat);if(P.heat>.1){heatTrail(P.pos.clone().addScaledVector(up,1),P.vel,P.heat,1.2);if(Math.random()<.1)sfx('rumble',null,.4*P.heat)}if(!P.fly&&P.grounded)P.wasSpace=false}P.fwd.addScaledVector(up,-P.fwd.dot(up)).normalize();
+ {const alt=P.pos.length()-R;if(alt>190)P.wasSpace=true;const diving=P.wasSpace&&P.fly&&P.spdK>=.7&&P.dashDir.dot(up)<-.45&&alt<230;
+  P.heat=clamp((P.heat||0)+(diving?dt*.7:-dt*1.6),0,1);  const glow=P.heat*airAt(P.pos);fireAt(FIRE,P.pos.clone().addScaledVector(up,1),P.vel,glow);if(glow>.1){heatTrail(P.pos.clone().addScaledVector(up,1),P.vel,glow,1.2);if(Math.random()<.1)sfx('rumble',null,.4*P.heat)}if(!P.fly&&P.grounded)P.wasSpace=false}P.fwd.addScaledVector(up,-P.fwd.dot(up)).normalize();
  if(gs.yaw){P.fwd.applyAxisAngle(up,-gs.yaw);gs.yaw=0}
  const right=new V3().crossVectors(P.fwd,up).normalize(),wish=new V3();
  if(keys.KeyW)wish.add(P.fwd);if(keys.KeyS)wish.sub(P.fwd);if(keys.KeyD)wish.add(right);if(keys.KeyA)wish.sub(right);
  if(joy.x||joy.y)wish.addScaledVector(P.fwd,-joy.y).addScaledVector(right,joy.x);
  if(wish.lengthSq()>1)wish.normalize();P.wish.copy(wish);
- P.dashT-=dt;P.dashCd-=dt;P.cd-=dt;P.punchT+=dt;P.comboT=(P.comboT||0)-dt;P.lgT=Math.max(0,(P.lgT||0)-dt);if(P.finT>0){P.finT-=dt;if(P.finT<=0){if(!P.rag&&!gs.grab)strike(0,P.finC===undefined?3:P.finC)}}P.flipT+=dt;P.heavyT+=dt;P.spaceT+=dt;P.throwT+=dt;P.impCd-=dt;
+ P.dashT-=dt;P.cd-=dt;P.punchT+=dt;P.comboT=(P.comboT||0)-dt;P.lgT=Math.max(0,(P.lgT||0)-dt);if(P.finT>0){P.finT-=dt;if(P.finT<=0){if(!P.rag&&!gs.grab)strike(0,P.finC===undefined?3:P.finC)}}P.flipT+=dt;P.heavyT+=dt;P.spaceT+=dt;P.throwT+=dt;P.impCd-=dt;
  {const was=P.ccd||0;P.ccd=Math.max(0,was-dt);if(was>0&&P.ccd<=0){const fp=socketPoint(hero.sockets.fistR);fxSphere(fp,.9,0xffb36b,.35,.7);sparks(fp,12,5,[0xffd166,0xffb36b,0xfff1a8]);sfx('pickup',null,.35)}
   fistGlow(P.ccd<=0&&gs.state==='play')}if(gs.lmb&&!gs.HOLD&&P.ccd<=0){P.hold+=dt;P.charge=clamp((P.hold-TUNE.punch.chargeStart)/TUNE.punch.chargeTime,0,1)}else P.charge=0;
  updGrab(dt);P.jolt=Math.max(0,(P.jolt||0)-dt);
  if(gs.grab){wish.set(0,0,0);P.wish.set(0,0,0)}
  if(!P.fly&&!gs.grab&&!P.rag&&keys.Space&&!P.grounded&&P.spaceT>TUNE.move.flyDelay)startFly(up);
- if(P.dashT>0&&P.dashHeld&&P.stam>0){P.dashT=Math.max(P.dashT,.05);P.stam=Math.max(0,P.stam-dt*TUNE.dash.holdDrain);
-  const want=P.fly?(P.wish3.lengthSq()?P.wish3.clone():camDir()):(wish.lengthSq()?wish.clone():P.fwd.clone());P.dashDir.lerp(want.normalize(),1-Math.exp(-4*dt)).normalize()}
- if(P.dashT>0)P.stamCd=TUNE.dash.regenDelay;else{P.stamCd=(P.stamCd||0)-dt;if(P.stamCd<=0)P.stam=Math.min(1,P.stam+dt*TUNE.dash.regen)}
+ updCharges(dt);P.dashBuf-=dt;if(P.dashBuf>0&&P.dashT<=0)startDash();
  const dashing=P.dashT>0;if(dashing)P.dashTot+=dt;P.knockT-=dt;if(P.rag)updRag(dt);const knocked=P.knockT>0||P.rag>0;
  if(P.fly){P.flyT+=dt;
   const cd=camDir(),w3=new V3();if(keys.KeyW)w3.add(cd);if(keys.KeyS)w3.sub(cd);if(keys.KeyD)w3.add(right);if(keys.KeyA)w3.sub(right);
-  if(keys.Space&&P.flyT>.25)w3.add(up);if(keys.KeyC)w3.sub(up);if(joy.x||joy.y)w3.addScaledVector(cd,-joy.y).addScaledVector(right,joy.x);if(gs.grab)w3.set(0,0,0);if(w3.lengthSq()>1)w3.normalize();P.wish3.copy(w3);
-  if(dashing)P.vel.copy(P.dashDir).multiplyScalar(TUNE.dash.flySpeed*altMul());else if(!knocked)P.vel.lerp(w3.multiplyScalar(flySpeed()*(P.ab?.15:1)),1-Math.exp(-TUNE.move.flyAccel*dt));else P.vel.multiplyScalar(Math.exp(-1.2*dt));
+  if(keys.Space&&P.flyT>.25)w3.add(up);if(keys.KeyC)w3.sub(up);if(joy.x||joy.y)w3.addScaledVector(cd,-joy.y).addScaledVector(right,joy.x);if(gs.grab)w3.set(0,0,0);if(w3.lengthSq()>1)w3.normalize();P.wish3.copy(w3);if(w3.dot(cd)<-.3)w3.multiplyScalar(.3); // backing away: no top speed in reverse
+  if(!knocked)flyVelocity(dt,w3);else P.vel.multiplyScalar(Math.exp(-1.2*dt));
   if(P.lgT>0&&!dashing&&!knocked){const k=P.lgT/P.lgT0,v=P.lgV*k,cur=P.vel.dot(P.lgD);if(cur<v)P.vel.addScaledVector(P.lgD,v-cur)}
-  P.pos.addScaledVector(P.vel,dt);if(P.pos.length()>R+520)P.pos.setLength(R+520);
+  P.pos.addScaledVector(P.vel,dt);if(dashing&&!knocked&&P.lunge>0)P.pos.addScaledVector(P.vel,TUNE.dash.lunge*Math.min(1,P.dashT/TUNE.dash.time)*dt/Math.max(1,P.vel.length()));carryRound(up);if(P.pos.length()>R+520)P.pos.setLength(R+520);
  }else{
   const vr=P.vel.dot(up),tan=P.vel.clone().addScaledVector(up,-vr);
   if(dashing){P.dashDir.addScaledVector(up,-P.dashDir.dot(up)).normalize();tan.copy(P.dashDir).multiplyScalar(TUNE.dash.speed)}
-  else if(!knocked)tan.lerp(wish.clone().multiplyScalar(runSpeed()*(P.ab?.15:1)*(P.wade||1)),1-Math.exp(-(P.grounded?TUNE.move.groundAccel:TUNE.move.airAccel)*dt));
+  else if(!knocked){const fast=tan.length()>runSpeed()*1.2&&!P.ab; // faster than he can run: slide or sail on instead of stopping dead
+   tan.lerp(wish.clone().multiplyScalar(runSpeed()*(P.ab?.15:1)*(P.wade||1)),1-Math.exp(-(P.grounded?fast?5:TUNE.move.groundAccel:fast?.8:TUNE.move.airAccel)*dt))}
   if(P.lgT>0&&!dashing&&!knocked){const k=P.lgT/P.lgT0,v=P.lgV*k,cur=tan.dot(P.lgD);if(cur<v)tan.addScaledVector(P.lgD,v-cur)}
   P.vel.copy(tan).addScaledVector(up,vr-G*dt);P.pos.addScaledVector(P.vel,dt)}
- up=P.pos.clone().normalize();const was=P.grounded,vIn=P.vel.dot(up);P.grounded=false;
+ up=P.pos.clone().normalize();updStage((P.fly||P.mom)&&!knocked);updBank(dt);const ram=!knocked&&(P.stage>=1||(P.fly&&dashing)),was=P.grounded,vIn=P.vel.dot(up);P.grounded=false;
  const wR=waterR(P.pos),wDp=wR?wR-R-hAt(P.pos):0,body=wR?wR-P.pos.length():-9;
  {const inW=body>.2;if(inW&&!P.wet){const vi=-vIn;if(vi>7||P.vel.length()>18)splash(P.pos.clone(),clamp(Math.max(vi,P.vel.length()*.5)/18,.4,2.2))}P.wet=inW;
   P.wade=1-.45*clamp(wDp/1.6,0,1)*(inW?1:0);P.swim=inW&&wDp>1.6&&!P.fly;
   const sp=P.vel.length();if(wR&&P.pos.length()<wR+3.5&&sp>(P.fly?16:3)){P.wkT=(P.wkT||0)-dt;if(P.wkT<=0){P.wkT=P.fly?.03:.09;wake(P.pos.clone(),P.vel.clone(),clamp(sp/22,.4,2))}}}
- const gR=Math.max(GR(P.pos),wR&&!P.fly&&!P.rag?wR-1.35:0);if(P.pos.length()<gR){P.pos.setLength(gR);const v=P.vel.dot(up);if(v<0)P.vel.addScaledVector(up,-v);P.grounded=true;if(P.heat>.35&&P.fly){const k=P.heat;P.heat=0;P.wasSpace=false;fireAt(FIRE,null,null,0);meteorStrike(P.pos.clone(),k,false);P.vel.copy(up).multiplyScalar(10);P.dashT=0;P.dashHeld=false;land(up);return}
- if(dashing&&gs.HOLD&&gs.HOLD.kind==='enemy'&&P.dashDir.dot(up)<-.15){enemySlam(P.pos.clone());return}if(dashing&&bigHeld()&&P.dashDir.dot(up)<-.15){heldBlast(P.pos.clone(),true);P.vel.copy(up).multiplyScalar(8);if(P.fly)land(up);return}if(P.fly&&!keys.Space&&!dashing&&P.flyT>.3)land(up)}
- if(dashing)dashSmash(up);
+ const gR=Math.max(GR(P.pos),wR&&!P.fly&&!P.rag?wR-1.35:0);if(P.pos.length()<gR){P.pos.setLength(gR);const v=P.vel.dot(up);if(v<0)P.vel.addScaledVector(up,-v);P.grounded=true;if(P.heat>.35&&P.fly){const k=P.heat;P.heat=0;P.wasSpace=false;fireAt(FIRE,null,null,0);meteorStrike(P.pos.clone(),k,false);P.vel.copy(up).multiplyScalar(10);P.dashT=0;land(up);return}
+ if((dashing||ram)&&gs.HOLD&&gs.HOLD.kind==='enemy'&&P.dashDir.dot(up)<-.15){enemySlam(P.pos.clone());return}if((dashing||ram)&&bigHeld()&&P.dashDir.dot(up)<-.15){heldBlast(P.pos.clone(),true);P.vel.copy(up).multiplyScalar(8);if(P.fly)land(up);return}if(ram&&flightGround(up,vIn))return;if(P.fly&&!keys.Space&&!ram&&P.flyT>.3)land(up)}
+ if(ram&&P.stage>=1)digTrench(up);else P.dig=null;
+ if(ram)flightSmash(up);
+ else if(dashing)dashSmash(up);
  else if(P.rag)ragSmash(up,dt);
  else if(knocked)knockSmash(up);
  else for(const h of[.5,1.45]){const c=P.pos.clone().addScaledVector(up,h),b0=c.clone();_nA.set(0,0,0);
@@ -76,10 +77,8 @@ function updPlayer(dt){
  if(P.fly)P.grounded=false;
  if(P.rag&&P.grounded)ragGround(up,dt);
  if(P.grounded&&knocked&&!P.rag&&!was&&vIn<-14){hurt(8);P.knockT=0;burst(P.pos.clone(),0x6f6888,10,.5,8);dust(P.pos.clone(),2.5,2);gs.shake=Math.max(gs.shake,.35)}
- if(P.grounded&&!P.rag){if(!was&&vIn<-11){P.land=.2;burst(P.pos.clone().addScaledVector(up,.2),0xbbb4a8,5,.25,4);fxRing(P.pos.clone().addScaledVector(up,.1),up,2.2,0xffffff,.3,.3)}P.jumps=0}
+ if(P.grounded&&!P.rag){P.mom=false;if(!was&&vIn<-11){P.land=.2;burst(P.pos.clone().addScaledVector(up,.2),0xbbb4a8,5,.25,4);fxRing(P.pos.clone().addScaledVector(up,.1),up,2.2,0xffffff,.3,.3)}P.jumps=0}
  if(dashing){P.ghostT-=dt;if(P.ghostT<=0){spawnGhost();P.ghostT=P.fly?.04:.06}}}
-const altMul=()=>1+clamp((P.pos.length()-R-30)/45,0,8);
-const flySpeed=()=>TUNE.move.fly*(1+.15*items.boots)*altMul();
 // opening dive: from the hero's spot in space straight down onto the planet, ending in a superhero landing
 const INTRO_TO=new V3(0,1,0);
 function heatTrail(p,v,k,sz){for(let i=0;i<1+k*3;i++)sparkV(p.clone().add(rndDir().multiplyScalar(sz*rnd(.4,1))),v.clone().multiplyScalar(-rnd(.1,.3)).add(rndDir().multiplyScalar(4)),pick([0xff7a2e,0xffd166,0xff5a1f]),rnd(.3,.6));if(Math.random()<k*.6)dust(p.clone().addScaledVector(v.clone().normalize(),-sz*1.5),sz*.6,1,0x5a4a48)}
@@ -108,15 +107,28 @@ function updIntro(dt){const I=P.intro;I.t+=dt;const up=P.pos.clone().normalize()
   burst(tgt.clone().addScaledVector(u,.3),0x8a7a6a,24,.8,14);dust(tgt,6,6);sparks(tgt.clone().addScaledVector(u,.5),60,24);sfx('heavy',tgt);sfx('boom',tgt);
   for(let i=0;i<26;i++)chunk(tgt.clone().addScaledVector(u,.6),rndDir().multiplyScalar(rnd(6,14)).addScaledVector(u,rnd(8,18)),rnd(.3,.9),pick([0x6f5f58,0x5a4a68,0x8a7a6a]));
   if(P.introBoss){P.introBoss=false;setTimeout(()=>{if(!gs.boss&&!gs.bossDone)spawnBoss()},600)}}}
-function startFly(up){P.fly=true;P.flyT=0;P.vel.multiplyScalar(.4).addScaledVector(up,5);fxRing(P.pos.clone(),up,3.5,0xffffff,.35,.5);dust(P.pos.clone(),2,2);sfx('whoosh')}
+function startFly(up){P.fly=true;P.flyT=0;P.mom=false;P.vel.addScaledVector(up,5-.6*P.vel.dot(up));fxRing(P.pos.clone(),up,3.5,0xffffff,.35,.5);dust(P.pos.clone(),2,2);sfx('whoosh')}
 function land(up){P.fly=false;P.flipT=9;fxRing(P.pos.clone().addScaledVector(up,.1),up,2.5,0xffffff,.3,.3)}
-function startDash(){if(gs.state!=='play'||P.rag||P.intro||P.stam<TUNE.dash.cost||P.dashT>0)return;P.stam-=TUNE.dash.cost;P.dashHeld=true;
+function startDash(){if(gs.state!=='play'||P.rag||P.intro)return;if(P.charges<1){P.dashNo++;P.dashBuf=0;sfx('whiff',null,.8);return}if(P.dashT>0){P.dashBuf=.35;return}P.charges--;P.dashBuf=0; // pressed during a dash: the next one follows on
  const d=P.fly?(P.wish3.lengthSq()?P.wish3.clone():camDir()):(P.wish.lengthSq()?P.wish.clone():P.fwd.clone());
- P.dashDir.copy(d).normalize();P.dashId=(P.dashId||0)+1;P.dashT=TUNE.dash.time;P.dashTot=0;
- fxRing(P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2),P.dashDir,P.fly?4.5:2.5,0xffffff,.3,.6);sfx('whoosh')}
-// dashing carves a tunnel through anything in the way and keeps you going until you are out
+ P.dashDir.copy(d).normalize();P.dashId=(P.dashId||0)+1;P.dashT=TUNE.dash.time;P.dashTot=0;P.lunge=P.fly?1:0;P.ghostT=0;if(P.fly)flyBoost(P.dashDir);
+ {const u=P.pos.clone().normalize(),f=P.dashDir.clone().addScaledVector(u,-P.dashDir.dot(u));if(f.lengthSq()>.1)P.face.copy(f.normalize())}
+ // kick-off: shock rings left behind, a flash, and a jet of sparks out of the back
+ const c=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2),k=P.fly?1:.6;
+ fxRing(c.clone(),P.dashDir,7*k,0x9ff7ff,.4,.85);fxRing(c.clone().addScaledVector(P.dashDir,2.5*k),P.dashDir,4.5*k,0xffffff,.3,.8);starFlash(c.clone().addScaledVector(P.dashDir,-1),7*k,0x9ff7ff,.2);
+ for(let i=0;i<26*k;i++)sparkV(c.clone().add(rndDir().multiplyScalar(.7)),P.dashDir.clone().multiplyScalar(-rnd(8,34)).add(rndDir().multiplyScalar(7)),pick([0x9ff7ff,0xffffff,0x7ff5e9]),rnd(.2,.45));
+ gs.shake=Math.max(gs.shake,.28*k);sfx('dash')}
+// which way his body faces: where he is going, or where you aim while he is fighting, grabbing or using a power
+function updFace(dt){const up=P.pos.clone().normalize(),tan=v=>v.addScaledVector(up,-v.dot(up));
+ const busy=gs.state!=='play'||P.intro||P.rag||gs.lmb||P.punchT<.45||P.finT>0||P.throwT<.3||gs.grab||P.ab||LZ||gs.PB||P.abT<.35||(gs.HOLD&&gs.HOLD.kind==='rival');
+ P.aimT=busy?.45:P.aimT-dt;tan(P.face);if(P.face.lengthSq()<1e-4)P.face.copy(P.fwd);P.face.normalize();
+ if(gs.state!=='play'||P.intro||P.rag){P.face.copy(P.fwd);return}
+ const aim=P.aimT>0,d=aim?P.fwd.clone():P.dashT>0?tan(P.dashDir.clone()):P.fly||P.mom?tan(P.vel.clone()).multiplyScalar(.3):P.wish.clone();
+ if(d.lengthSq()<(aim?0:.2))return; // standing still or going straight up: keep facing the same way
+ d.normalize();const a=Math.atan2(_nA.crossVectors(P.face,d).dot(up),P.face.dot(d)),r=aim?28:11;P.face.applyAxisAngle(up,a*(1-Math.exp(-r*dt))).normalize()}
+// dashing on the ground carves a tunnel through anything in the way and keeps you going until you are out
 function dashSmash(up){
- const r=P.fly?2.9:2.3,c=P.pos.clone().addScaledVector(up,1.2).addScaledVector(P.dashDir,.9);
+ const r=2.3,c=P.pos.clone().addScaledVector(up,1.2).addScaledVector(P.dashDir,.9);
  const n=carveAll(c,r,.6,P.dashDir,1.5)+carvePieces(c,r+.4,3);knockProps(c,r+3,20,P.dashDir);
  for(const e of gs.enemies)if(!e.ko&&!e.held&&!e.thrown&&e.dashId!==P.dashId&&capDist(e,c)<r){e.dashId=P.dashId;const u2=e.pos.clone().normalize();e.flash=.15;sparks(c.clone(),10,10,null,P.dashDir);
   if(e.type==='rival'){if(!rivalArmored(e)){e.vel.addScaledVector(P.dashDir,14);if(e.st==='hover'){e.st='recover';e.t=0}}}else{const hv=e.type==='tank'||e.type==='armor';e.vel.addScaledVector(P.dashDir,hv?5:13).addScaledVector(u2,hv?1:5);e.stag=hv?.4:.8;e.cd=Math.max(e.cd,.9);if(e.type==='sniper'&&e.charge>0)e.charge=-1}}
@@ -133,4 +145,4 @@ function hurt(d){if(gs.state!=='play')return;P.hp-=d;sfx('hurt',null,.6);gs.shak
 let dieT=0,dieAt=0;
 function showDeath(){gs.state='dead';if(document.exitPointerLock)document.exitPointerLock();{
   overlay('Run over',`You razed ${gs.destroyed} buildings and picked up ${Object.values(items).reduce((a,b)=>a+b,0)} items.`,'Try again',false)}}
-export {_nA,dieAt,flySpeed,heatTrail,hurt,land,meteorStrike,showDeath,startDash,updPlayer};
+export {_nA,dieAt,heatTrail,hurt,land,meteorStrike,showDeath,startDash,updFace,updPlayer};

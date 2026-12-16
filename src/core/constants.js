@@ -50,7 +50,7 @@ function addCracks(m,kind){m.defines=Object.assign(m.defines||{},{CRK_KIND:kind}
 SHELL.forEach(m=>addCracks(m,1));addCracks(COREM,1);
 const ITEMS=[
  {k:'knuckles',name:'Brass knuckles',desc:'+25% punch damage, +15% punch area',col:0xffd166},
- {k:'boots',name:'Comet boots',desc:'+15% move speed',col:0x8fd3ff},
+ {k:'boots',name:'Comet boots',desc:'+15% run speed, +5% flight speed',col:0x8fd3ff},
  {k:'core',name:'Seismic core',desc:'Much bigger punch area',col:0xff8f3f},
  {k:'leech',name:'Leech gland',desc:'Heal 3 HP on hit',col:0x7cf29a},
  {k:'hide',name:'Titan hide',desc:'+25 max HP',col:0xc49bff}];

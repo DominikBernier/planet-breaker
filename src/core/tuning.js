@@ -13,17 +13,48 @@ const TUNE={
   jump:14,           // jump launch speed
   jumps:2,           // jumps in a row before landing (2 = double jump)
   flyDelay:.22,      // hold Space this long in the air to take off
-  fly:16,            // flight speed near the ground; grows with altitude, up to x9 high above
-  flyAccel:3.5,      // how fast flight speed follows the stick
+ },
+ flight:{            // speed builds up while you fly; the stages are fractions of maxSpeed
+  maxSpeed:100,      // top speed near the ground (up to x3.5 high above); +5% per Boots item
+  accel:15,          // how fast speed builds above cruise (fades near the top)
+  cruise:16,         // setting off, up to this speed...
+  cruiseAccel:12,    //   ...uses this acceleration (higher = quicker off the mark)
+  turn:6,            // steering, radians per second, when slow
+  turnMax:1.7,       //   and at top speed
+  turnLoss:.35,      // speed lost in hard turns
+  coast:.45,         // how fast speed fades when you let go (higher = stops sooner)
+  brake:55,          // pulling back against your motion
+  stage1:.25,        // a white outline of wind
+  stage2:.45,        // stronger wind
+  stage3:.7,         // fire starts to form
+  stage4:.93,        // a huge aura of fire; smashing through a building explodes
  },
  dash:{
+  charges:3,
+  recharge:2.5,      // seconds per charge, one at a time
   speed:26,          // on the ground
-  flySpeed:46,       // in flight (also grows with altitude)
-  time:.18,          // length of one tap
-  cost:.12,          // stamina per dash (the bar is 0..1)
-  holdDrain:.42,     // stamina per second while you keep holding dash
-  regen:.4,          // stamina per second after...
-  regenDelay:.6,     //   ...this long without dashing
+  time:.25,          //   for this long
+  boost:16,          // in flight: speed added at once...
+  boostTime:1.2,     //   ...then this long (dashes add up)...
+  boostAccel:2.2,    //   ...of acceleration multiplied by this
+  lunge:70,          // in flight: extra speed during the dash itself, fading out over `time`
+ },
+ dig:{               // flying fast and low ploughs a trench; everything grows from from to top speed
+  from:.4,           // share of top speed where it starts
+  reach:7,           // how close to the ground you must be, at top speed
+  width:5,           // half-width of the trench at top speed
+  depth:2.8,         //   and its depth
+ },
+ impact:{            // flying into things, per speed stage. radius: hole; slow: part of your speed lost per wall
+  s1:{radius:1.9,dmg:30,slow:.16},
+  s2:{radius:2.6,dmg:90,slow:.1},
+  s3:{radius:3.4,dmg:220,slow:.06},
+  s4:{radius:4.4,dmg:500,slow:.04},
+  killStage:3,       // below this stage, flying into soldiers and tanks only shoves them
+  shove:.55,         //   at this share of your speed
+  blastRadius:7,     // the stage 4 explosion
+  blastDmg:200,
+  bossMul:.5,        // dmg to the Warden and the Rival
  },
  punch:{
   dmg:20,            // a jab (x1.25 per Knuckles item)

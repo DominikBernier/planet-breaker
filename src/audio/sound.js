@@ -42,6 +42,7 @@ function sfx(kind,pos,amt){const a=ac();if(!a||gs.muted||!AU)return;try{if(a.sta
   case'rumble':nz('brown','lowpass',150,90,.8,.7,1.4,{at:.2});osc('sine',42,34,'lowpass',200,200,.5,.25,1.3,{at:.2});break;
   case'splash':nz('white','bandpass',2400,700,1.1,.42,.55,{wet:.3,sw:.45});grains(14,.55,900,3200,.12,.25);nz('brown','lowpass',700,140,1,.3,.45,{wet:.2});break;
   case'whoosh':nz('pink','bandpass',280,1500,4.5,.32,.5,{at:.12,sw:.3,wet:.15});break;
+  case'dash':osc('sine',170,42,'lowpass',900,200,.7,.6,.26);nz('pink','bandpass',600,4200,2.2,.75,.3,{at:.008,sw:.12});nz('white','highpass',5200,1400,.8,.2,.4,{at:.02,wet:.3});break;
   case'pickup':[660,880,1320].forEach((f,i)=>osc('hollow',f,f,'lowpass',3000,3000,.7,.12,.18,{d:i*.06,wet:.25}));break;
   case'hurt':osc('hollow',300,120,'lowpass',1200,300,4,.22,.2);nz('brown','lowpass',800,200,1,.25,.18);break}
  }catch(e){}}

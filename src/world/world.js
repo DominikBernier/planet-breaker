@@ -13,7 +13,7 @@ import {addPropW,footRelief,lmBuild,lmSites} from './landmarks.js';
 import {cinv,cmap,quadGrid} from './mapping.js';
 import {addProp,initProps} from './props.js';
 import {along,along3,cityRoads,disc3,line,linkEdge,nearestSeg,ribbon3,ringR,roadDist,subdiv} from './roads.js';
-import {GDX,GDY,GDZ,GR,HH,HMAP,HMASK,HW,craters,hAt,makeRock,maskAt,stamp,terrainMeshes} from './terrain.js';
+import {FUR,GDX,GDY,GDZ,GR,HH,HMAP,HMASK,HW,craters,hAt,makeRock,maskAt,stamp,terrainMeshes} from './terrain.js';
 import {initWater} from './water.js';
 // ---------- world
 const CNAMES=['Metro','Coralton','Vesper Reach','Lumen Bay'];let cities=[],rivers=[],forests=[];
@@ -57,7 +57,7 @@ function buildWorld(){
    h.applyAxisAngle(up,turn);const np=p.clone().addScaledVector(h,3).setLength(R);if(inCity(np,12))break;p=np;wpr.push(p.clone())}
   if(wpr.length>25)rivers.push({wp:wpr,w})}
  // --- height map
- HMAP.fill(0);HMASK.fill(0);
+ HMAP.fill(0);HMASK.fill(0);FUR.fill(0);
  for(let i=0;i<HW*HH;i++){const x=GDX[i],y=GDY[i],z=GDZ[i];HMAP[i]=(Math.sin(x*5.1+y*2)*Math.sin(z*4.3+1)+Math.sin(x*11+z*9)*.35)*.9}
  const peaks=[];
  for(let m=0;m<16;m++){let p=null;for(let t=0;t<300&&!p;t++){const q=rndDir().multiplyScalar(R);if(!inCity(q,40)&&!nearHw(q,34)&&q.distanceTo(new V3(0,R,0))>45&&rivers.every(rv=>rv.wp.every(w=>w.distanceToSquared(q)>26*26)))p=q}if(!p)continue;
@@ -144,6 +144,6 @@ function buildWorld(){
  const dg2=new THREE.BufferGeometry();dg2.setAttribute('position',new THREE.Float32BufferAttribute(dp.slice(dg.attributes.position.array.length),3));
  if(dp.length>dg.attributes.position.array.length){dg2.setAttribute('color',new THREE.Float32BufferAttribute(dc.slice(dg.attributes.color.array.length),3));dg2.computeVertexNormals();{const m2=new THREE.Mesh(dg2,addCracks(TOON({vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}),2));gs.world.add(m2);terrainMeshes.push(m2)}}
  for(let i=0;i<56;i++)makeCar();
- P.pos.set(0,GR(new V3(0,R,0)),0);P.vel.set(0,0,0);P.fwd.set(0,0,1);gs.pitch=-.2;gs.snapCam=true;gs.capeReady=false;P.dashT=0;P.punchT=9;
+ P.pos.set(0,GR(new V3(0,R,0)),0);P.vel.set(0,0,0);P.fwd.set(0,0,1);P.face.set(0,0,1);P.dashBuf=0;P.lunge=0;gs.pitch=-.2;gs.snapCam=true;gs.capeReady=false;P.dashT=0;P.boostT=0;P.stage=0;P.spdK=0;P.mom=false;P.bank=0;P.dig=null;P.punchT=9;
  $('bossbar').style.display='none';updateObj()}
 export {angTo,buildWorld,cities,rivers};

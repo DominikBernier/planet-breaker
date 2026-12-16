@@ -16,11 +16,15 @@ function stamp(c,ang,fn){const n=c.clone().normalize(),lat0=Math.asin(clamp(n.y,
  for(let y=y0;y<=y1;y++){const lat=y/(HH-1)*Math.PI-Math.PI/2,cl=Math.cos(lat),dl=cl<.02?Math.PI:Math.min(Math.PI,ang/cl+.01);
   const x0=Math.floor((lon0-dl+Math.PI)/(2*Math.PI)*HW),x1=Math.ceil((lon0+dl+Math.PI)/(2*Math.PI)*HW);
   for(let xx=x0;xx<=x1;xx++){const x=((xx%HW)+HW)%HW,i=y*HW+x,d=GDX[i]*n.x+GDY[i]*n.y+GDZ[i]*n.z;if(d<ca)continue;fn(i,Math.acos(Math.min(1,d))*R)}}}
+// ground moved by low, fast flight (trench() in water.js): how far each cell is from where it was, so flying over
+// the same spot again does not dig deeper and deeper
+const FUR=new Float32Array(HW*HH);
 const _hn=new V3();
 function hAt(p){const n=_hn.copy(p).normalize(),fx=(Math.atan2(n.z,n.x)+Math.PI)/(2*Math.PI)*HW,fy=(Math.asin(clamp(n.y,-1,1))+Math.PI/2)/Math.PI*(HH-1);
  const x0=Math.floor(fx),y0=Math.min(HH-2,Math.floor(fy)),tx=fx-x0,ty=fy-y0,xa=((x0%HW)+HW)%HW,xb=(xa+1)%HW;
  return(HMAP[y0*HW+xa]*(1-tx)+HMAP[y0*HW+xb]*tx)*(1-ty)+(HMAP[(y0+1)*HW+xa]*(1-tx)+HMAP[(y0+1)*HW+xb]*tx)*ty}
-const maskAt=p=>{const n=_hn.copy(p).normalize();return HMASK[Math.round((Math.asin(clamp(n.y,-1,1))+Math.PI/2)/Math.PI*(HH-1))*HW+((Math.round((Math.atan2(n.z,n.x)+Math.PI)/(2*Math.PI)*HW)%HW)+HW)%HW]};
+const cellAt=p=>{const n=_hn.copy(p).normalize();return Math.round((Math.asin(clamp(n.y,-1,1))+Math.PI/2)/Math.PI*(HH-1))*HW+((Math.round((Math.atan2(n.z,n.x)+Math.PI)/(2*Math.PI)*HW)%HW)+HW)%HW};
+const maskAt=p=>HMASK[cellAt(p)],furrowAt=p=>FUR[cellAt(p)];
 gs.bridges=[];const _gA=new V3(),_gB=new V3();
 function GR(p){let g=R+hAt(p);if(gs.bridges.length){for(const b of gs.bridges){if(b.c.distanceToSquared(p)>b.r2)continue;
  for(let i=1;i<b.wp.length;i++){const a=b.wp[i-1],c=b.wp[i],ab=_v2.subVectors(c,a),t=clamp(_w.subVectors(p,a).dot(ab)/ab.lengthSq(),0,1);
@@ -36,4 +40,4 @@ function terrCand(m,n,a){const pa=m.geometry.attributes.position,arr=pa.array;le
  const lon=Math.atan2(n.z,n.x),da=polar?0:a/Math.cos(Math.abs(lat)+a),la0=Math.floor((lat-a+1.5708)/BK),la1=Math.floor((lat+a+1.5708)/BK),lo0=polar?0:Math.floor((lon-da+Math.PI)/BK),lo1=polar?NLO-1:Math.floor((lon+da+Math.PI)/BK),out=[];
  for(let la=la0;la<=la1;la++)for(let lo=lo0;lo<=lo1;lo++){const L=bk.get(la*NLO+((lo%NLO)+NLO)%NLO);if(L)for(const i of L)out.push(i)}return out}
 const craters=[];
-export {GDX,GDY,GDZ,GR,HH,HMAP,HMASK,HW,_hn,craters,hAt,makeRock,maskAt,stamp,terrCand,terrainMeshes};
+export {FUR,GDX,GDY,GDZ,GR,HH,HMAP,HMASK,HW,_hn,craters,furrowAt,hAt,makeRock,maskAt,stamp,terrCand,terrainMeshes};

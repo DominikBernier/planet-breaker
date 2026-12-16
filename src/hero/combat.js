@@ -33,7 +33,7 @@ function strike(hc,c){if(gs.state!=='play')return;const fin=c===3,hk=fin?.55:hc;
  const up=P.pos.clone().normalize(),dir=camDir(),rad=punchRad()*(1+.9*hk)*(c===2?1.1:1),pp=punchPoint(rad).addScaledVector(up,c===2?.7:0),dmg=punchDmg()*(fin?TUNE.punch.finisherMul:c===2?TUNE.punch.uppercutMul:1)*(1+TUNE.punch.chargeMul*hc);let hit=0;hc=hk;
  if(fin){P.heavyT=0}
  const cells=carveAll(pp,rad,hc?.9:.75,dir,1+hc)+carvePieces(pp,rad+.3,2+hc*3);if(cells)hit++;knockProps(pp,rad+1.2+hc*2,14+hc*12,dir);
- const sup=hc>0&&!fin&&P.dashT>0;
+ const sup=hc>0&&!fin&&(P.dashT>0||P.stage>=2);
  for(const e of gs.enemies)if(!e.ko&&!e.held&&!e.thrown&&capDist(e,pp)<rad+(sup?1.2:0)){if(e.type==='jet')e.lastHit=pp.clone();if(fin&&e.type!=='rival'&&e.type!=='boss'&&e.type!=='jet'&&e.hp>dmg){e.hp-=dmg*.5;ragdollEnemy(e,dir.clone().addScaledVector(up,.35).normalize(),pp,true);hit++;continue}if(hc>0&&!fin&&e.type==='jet'){jetShatter(e,(sup?P.dashDir.clone().lerp(dir,.5):dir.clone()).normalize(),pp)}else if(sup&&(e.type!=='rival'||e.st==='dazed')){ragdollEnemy(e,P.dashDir.clone().lerp(dir,.5).normalize(),pp,true)}else{damageEnemy(e,dmg,dir,pp);if(sup&&e.type==='rival'&&!e.dead)rivalKnock(e,P.dashDir.clone().lerp(dir,.5).normalize(),pp)}hit++}
  for(const c of gs.cars)if(!c.dead&&c.pos.distanceTo(pp)<rad+1.4){launchCar(c,dir);hit++}
  const sh=P.pos.clone().addScaledVector(up,1.85).addScaledVector(new V3().crossVectors(P.fwd,up).normalize(),P.side?.55:-.55);

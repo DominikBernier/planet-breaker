@@ -6,7 +6,6 @@ import {TUNE} from '../core/tuning.js';
 import {V3,ZAX,_c,_v,_v2,_w,clamp,damp,orient,perp,pick,rnd,rndDir} from '../core/util.js';
 import {capDist} from '../enemies/enemies.js';
 import {fxBeam,fxRing} from '../fx/effects.js';
-import {flySpeed} from '../hero/player.js';
 import {_qr,_rgY} from '../hero/ragdoll.js';
 import {THREE} from '../lib/three.js';
 import {SPK,SPN,spMesh,sparks,starFlash} from '../render/look.js';
@@ -67,17 +66,16 @@ function animHero(dt){
  const t={thL:0,knL:-.1,thR:0,knR:-.1,shLx:0,shLz:-.12,elL:.25,shRx:0,shRz:.12,elR:.25,tx:Math.sin(gs.T*2)*.03,ty:0,hy:.95};
  if(P.rag){const f=gs.T*14;if(P.ragSkid)Object.assign(t,{thL:.3,knL:-.3,thR:.15,knR:-.5,shLx:2.6,shRx:2.8,shLz:-.4,shRz:.4,elL:.3,elR:.3,tx:0,hy:.95});
   else Object.assign(t,{thL:.9+Math.sin(f)*.6,knL:-1+Math.sin(f*1.3)*.5,thR:-.4+Math.cos(f)*.6,knR:-.6,shLx:2.2+Math.sin(f*1.1)*.8,shRx:-.6+Math.cos(f*.9)*1.2,shLz:-1.2,shRz:1.3,elL:.8,elR:.5,tx:.4})}
- else if(P.fly){const fs=clamp(P.vel.length()/flySpeed(),0,1.2);
-  const hsF=sp/flySpeed();
-  if(P.dashT>0){const u0=P.pos.clone().normalize(),cu=P.dashDir.dot(u0),cf=P.dashDir.dot(P.fwd);
+ else if(P.fly){const hsF=sp/TUNE.flight.cruise;
+  if(P.dashT>0||P.stage>=1){const u0=P.pos.clone().normalize(),cu=P.dashDir.dot(u0),cf=P.dashDir.dot(P.face);
    if(cu>.55)Object.assign(t,{thL:.05,knL:-.15,thR:-.12,knR:-.3,shRx:3.05,shRz:-.08,elR:0,shLx:.15,shLz:-.28,elL:.35,tx:.04,hx:-.12,hy:.95}); // rocketing up: fist to the sky, legs together
-   else if(cu<-.55)Object.assign(t,{thL:1.35,knL:-1.95,thR:-.08,knR:-.12,shLx:-.35,shRx:-.35,shLz:-1.75,shRz:1.75,elL:1.25,elR:1.25,tx:.22,hx:.12,hy:.95}); // dropping feet-first into a stomp
+   else if(cu<-.55&&P.stage<2)Object.assign(t,{thL:1.35,knL:-1.95,thR:-.08,knR:-.12,shLx:-.35,shRx:-.35,shLz:-1.75,shRz:1.75,elL:1.25,elR:1.25,tx:.22,hx:.12,hy:.95}); // dropping feet-first into a stomp
    else if(cf<-.4)Object.assign(t,{thL:1.0,knL:-1.25,thR:.45,knR:-.6,shLx:1.3,shRx:1.45,shLz:-.3,shRz:.3,elL:1.35,elR:1.1,tx:.28,hx:.5,hy:.95}); // shooting backwards: leaning back, guard up
-   else Object.assign(t,{thL:.2,knL:-.95,thR:-.05,knR:-.12,shLx:.55,shLz:-.15,elL:1.75,shLy:.5,shRx:3.0,shRz:-.05,elR:0,tx:0,hx:clamp(-1.45+gs.pitch*.6,-1.6,-.5)})}
+   else Object.assign(t,{thL:.2,knL:-.95,thR:-.05,knR:-.12,shLx:.55,shLz:-.15,elL:1.75,shLy:.5,shRx:3.0,shRz:-.05,elR:0,tx:0,hx:-1.45+Math.asin(clamp(cu,-1,1))})}
   else if(vr>3&&vr>sp*.7)Object.assign(t,{thL:.05,knL:-.15,thR:-.05,knR:-.1,shLz:-.18,shRz:.18,shLx:-.15,shRx:-.15,elL:.1,elR:.1,tx:.04,hx:.06,hy:.95});
   else if(vr<-3&&-vr>sp*.7)Object.assign(t,{thL:.28,knL:-.6,thR:-.06,knR:-.35,shLz:-.85,shRz:.85,shLx:.22,shRx:.22,elL:.45,elR:.45,tx:-.06,hx:-.1,hy:.95+Math.sin(gs.T*3)*.05});
   else Object.assign(t,{thL:.25,knL:-.55,thR:-.1,knR:-.3,shLz:-.6,shRz:.6,shLx:.2,shRx:.2,elL:.4,elR:.4,tx:-.05,hx:-.12-.5*clamp(hsF,0,1.2),hy:.95+Math.sin(gs.T*3)*.07*(1-clamp(hsF,0,1))})}
- else if(P.dashT>0&&P.dashDir.dot(P.fwd)<-.4)Object.assign(t,{tx:.35,hy:.86,thL:.85,knL:-.95,thR:-.35,knR:-.45,shLx:1.2,shRx:1.35,shLz:-.3,shRz:.3,elL:1.4,elR:1.2}); // back-dash: skidding backwards
+ else if(P.dashT>0&&P.dashDir.dot(P.face)<-.4)Object.assign(t,{tx:.35,hy:.86,thL:.85,knL:-.95,thR:-.35,knR:-.45,shLx:1.2,shRx:1.35,shLz:-.3,shRz:.3,elL:1.4,elR:1.2}); // back-dash: skidding backwards
  else if(P.dashT>0){const a=Math.sin(gs.T*26);Object.assign(t,{tx:-.75,hy:.88,thL:.9*a-.1,knL:-.4-Math.max(0,-a)*1.3,thR:-.9*a-.1,knR:-.4-Math.max(0,a)*1.3,shLx:-1.1*a,shRx:1.1*a,shLz:-.2,shRz:.2,elL:1.5,elR:1.5})}
  else if(!P.grounded){if(vr>1.5)Object.assign(t,{thL:1.2,knL:-1.7,thR:-.35,knR:-.5,shLx:.9,shRx:-.6,shLz:-.4,shRz:.5,tx:-.1});
   else Object.assign(t,{thL:.45,knL:-.7,thR:.15,knR:-.3,shLz:-1.15,shRz:1.15,shLx:.2,shRx:.2,tx:.05})}
@@ -152,10 +150,10 @@ function updCape(dt){
 
 // dash afterimages
 const heroNodes=[];hero.root.traverse(o=>heroNodes.push(o));
-const ghosts=[...Array(5)].map(()=>{const m=new THREE.MeshBasicMaterial({color:0xff6f9f,transparent:true,opacity:0,depthWrite:false}),g=hero.root.clone(),nodes=[];g.traverse(o=>{nodes.push(o);if(o.isMesh)o.material=m});g.visible=false;scene.add(g);return{g,m,t:9,nodes}});
+const ghosts=[...Array(9)].map(()=>{const m=new THREE.MeshBasicMaterial({color:0x7fe9ff,transparent:true,opacity:0,depthWrite:false}),g=hero.root.clone(),nodes=[];g.traverse(o=>{nodes.push(o);if(o.isMesh)o.material=m});g.visible=false;scene.add(g);return{g,m,t:9,nodes}});
 let ghI=0;
 function spawnGhost(){const gh=ghosts[ghI];ghI=(ghI+1)%ghosts.length;heroNodes.forEach((h,i)=>{const n=gh.nodes[i];n.position.copy(h.position);n.quaternion.copy(h.quaternion);n.scale.copy(h.scale)});gh.t=0;gh.g.visible=true}
-function updGhosts(dt){for(const gh of ghosts){gh.t+=dt;gh.m.opacity=Math.max(0,.3*(1-gh.t/.22));gh.g.visible=gh.t<.22}}
+function updGhosts(dt){for(const gh of ghosts){gh.t+=dt;gh.m.opacity=Math.max(0,.5*(1-gh.t/.36));gh.g.visible=gh.t<.36}}
 
 // ---------- punch range indicator
 const ret=new THREE.Mesh(RINGG,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.3,depthTest:false,depthWrite:false}));
@@ -195,7 +193,9 @@ function updAuras(dt){auraT+=dt;const up=P.pos.clone().normalize(),c=P.charge;
  else{gCol.visible=gRing.visible=false;gMax=false}}
 // the hero model follows the player state: called once per step right after updPlayer (grab.js orients
 // held objects from hero.root in the same step), and adds the ragdoll pose while knocked down
-function placeHero(dt){const up=P.pos.clone().normalize();hero.root.position.copy(P.pos);orient(hero.root,up,P.fwd);if(P.rag)ragPose(up,dt)}
+function placeHero(dt){const up=P.pos.clone().normalize();hero.root.position.copy(P.pos);orient(hero.root,up,P.face);if(P.rag)ragPose(up,dt);
+ // leaning into a turn, pivoting at the waist rather than the feet
+ else if(Math.abs(P.bank)>.01){hero.root.rotateZ(P.bank);hero.root.position.addScaledVector(up,1.1).addScaledVector(_rgY.set(0,1,0).applyQuaternion(hero.root.quaternion),-1.1)}}
 function ragPose(up,dt){if(P.ragSkid){orient(hero.root,up,P.ragDir.clone().addScaledVector(up,-P.ragDir.dot(up)).normalize());P.ragA=damp(P.ragA,-1.45,10,dt);hero.root.rotateX(P.ragA+Math.sin(gs.T*25)*.04);hero.root.position.addScaledVector(up,.32);return}
  hero.root.quaternion.multiply(_qr.setFromAxisAngle(P.ragAx,P.ragA));const c=_rgY.set(0,1,0).applyQuaternion(hero.root.quaternion);hero.root.position.addScaledVector(up,1).addScaledVector(c,-1)}
 // the glow on the fist while the cooldown is ready

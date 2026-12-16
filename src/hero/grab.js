@@ -124,18 +124,18 @@ function heldBlast(p,ground){const h=gs.HOLD;gs.HOLD=null;const up=p.clone().nor
  else{carveAll(p,big?9:6,.8,P.dashDir,1.8);carvePieces(p,big?9.5:6.5,8);const c=p.clone();impactFrame(c,1);gs.hitstop=big?.18:.11;gs.shake=big?1.2:.75;starFlash(c,big?22:12,0xffffff,.28);fxSphere(c,big?13:7,0xffb36b,big?.5:.35,.55);fxRing(c,P.dashDir,big?24:14,0xffffff,.6,.6);
   sparks(c,big?170:80,big?36:22);dust(c,big?9:5,big?8:4);knockProps(c,big?24:14,30);for(const e of gs.enemies)if(!e.ko&&!e.thrown&&!e.held&&capDist(e,c)<(big?13:8)){if(e.type==='rival'){e.hp-=80;e.flash=.15;if(e.hp<=0)bossDie(e)}else damageEnemy(e,big?TUNE.throw.bigBlastDmg:TUNE.throw.blastDmg,e.pos.clone().sub(c).normalize())}
   sfx('heavy',c);sfx('boom',c)}
- P.dashT=Math.min(P.dashT,.05);P.dashHeld=false}
+ P.dashT=Math.min(P.dashT,.05)}
 const bigHeld=()=>gs.HOLD&&(gs.HOLD.kind==='bld'||gs.HOLD.kind==='rock')&&gs.HOLD.impactR>=3.2&&(gs.HOLD.anim===undefined||gs.HOLD.anim>=.62);
 function enemySlam(p){const h=gs.HOLD;gs.HOLD=null;const e=h.e,up=p.clone().normalize(),tk=e.type==='tank';e.held=false;e.dead=true;removeModel(e.m.root);
  burst(p.clone().addScaledVector(up,.5),e.d.armor,tk?18:10,.6,12);if(tk)burst(p.clone(),0xff8a3c,12,.7,12);
- groundBlast(p,tk,e,tk?400:300);P.vel.copy(up).multiplyScalar(8);P.dashT=0;P.dashHeld=false;if(P.fly)land(up)}
+ groundBlast(p,tk,e,tk?400:300);P.vel.copy(up).multiplyScalar(8);P.dashT=0;if(P.fly)land(up)}
 function markThrown(h){if(h.kind==='rival'){h.e.held=false;h.e.thrown=true}if(h.kind==='enemy'){h.e.held=false;h.e.thrown=true}if(h.kind==='car'){h.c.held=false;h.c.thrown=true}}
 const HANDS=2.85,_qi=new Q4(),_qa=new Q4(),_qh=new Q4(),XAX=new V3(1,0,0);
 // where the held thing rests: sitting on the hero's raised hands, locked to his facing
-// the hero faces P.fwd (placeHero in views/hero.js uses the same basis); a knockdown drops what he holds, so no ragdoll pose here
-function holdRest(h){const up=P.pos.clone().normalize(),top=P.pos.clone().addScaledVector(up,HANDS),heroQ=basis(up,P.fwd,_qh);
- if(h.kind==='enemy'){const s=h.e.d.s;basis(up,P.fwd,h.q);h.q.multiply(_qa.setFromAxisAngle(XAX,-Math.PI/2));return top.addScaledVector(up,.3*s).addScaledVector(P.fwd,-1.15*s)}
- if(h.kind==='car'){basis(up,P.fwd,h.q);return top}
+// the hero faces P.face (placeHero in views/hero.js uses the same basis); a knockdown drops what he holds, so no ragdoll pose here
+function holdRest(h){const up=P.pos.clone().normalize(),top=P.pos.clone().addScaledVector(up,HANDS),heroQ=basis(up,P.face,_qh);
+ if(h.kind==='enemy'){const s=h.e.d.s;basis(up,P.face,h.q);h.q.multiply(_qa.setFromAxisAngle(XAX,-Math.PI/2));return top.addScaledVector(up,.3*s).addScaledVector(P.face,-1.15*s)}
+ if(h.kind==='car'){basis(up,P.face,h.q);return top}
  if(!h.qRel){h.qRel=_qi.copy(heroQ).invert().multiply(h.q).clone();
   let hh=0;if(h.pts){const q=_q.copy(h.q);for(const p of h.pts)hh=Math.max(hh,-_v.copy(p).applyQuaternion(q).dot(up));h.half=hh+.5*S}
   else h.half=Math.max(h.sc.x,h.sc.y,h.sc.z)*.85}
@@ -149,7 +149,7 @@ function updHold(dt){if(!gs.HOLD)return;const H=gs.HOLD,o=H.pos;
   const n=carveAll(hp,3,.7,P.vel.lengthSq()>1?P.vel.clone().normalize():d,1.5)+carvePieces(hp,3.3,3);
   if(n&&gs.HOLD.cd<=0){gs.HOLD.cd=.22;const dmg=Math.round(70+n*1.4);e.hp-=dmg;e.flash=.15;impactFrame(hp,n>25?1:0);starFlash(hp,5,0xff3355,.18);sparks(hp,30,16);dust(hp,3,2);gs.shake=Math.max(gs.shake,.4);gs.hitstop=Math.max(gs.hitstop,.06);sfx('heavy',hp);
    if(e.hp<=0){gs.HOLD=null;e.held=false;bossDie(e);return}}
-  {const gh=GR(hp);if(gs.HOLD.t>.2&&hp.length()<gh+1.6&&(P.dashT>0||P.vel.dot(up)<-4||(P.fly&&P.vel.length()>9))){rivalSlam(e,hp.clone().setLength(gh),P.dashT>0);return}}
+  {const gh=GR(hp);if(gs.HOLD.t>.2&&hp.length()<gh+1.6&&(P.dashT>0||P.vel.dot(up)<-4||(P.fly&&P.vel.length()>9))){rivalSlam(e,hp.clone().setLength(gh),P.dashT>0||P.stage>=2);return}}
   if(gs.HOLD.t>3){gs.HOLD=null;e.held=false;e.st='hover';e.t=0;e.ramT=1.5;knockPlayer(d.clone().multiplyScalar(-26).addScaledVector(up,8),.35);fxRing(hp,d,4,0xff3355,.3,.7);sparks(hp,20,12,[0xff3355,0xffffff]);sfx('whoosh');toast('He broke free','')}
   return}
  if(gs.HOLD.anim!==undefined&&gs.HOLD.anim<.62){gs.HOLD.anim+=dt;const a=gs.HOLD.anim,u0=gs.HOLD.start.clone().normalize();
@@ -183,4 +183,4 @@ function throwImpact(t,p){if(waterDepth(p)>.4&&!(t.heat>.3))splash(p.clone(),cla
  if(chunkK&&p.length()<GR(p)+1.2){crater(p.clone().setLength(GR(p)),r*.95,r*.5);if(big){fxRing(p.clone().addScaledVector(up,.3),up,r*4,0xffffff,.55,.6);dust(p,r*1.6,6)}}if(t.kind!=='rival')damageArea(p,r*1.25,t.dmg);knockProps(p,r*2,10+r*3,dir);
  sparks(p,20+r*10,12+r*2.5);starFlash(p,r*2.6,0xffc48a,.22);dust(p,r*1.1,2+Math.floor(r/2));fxRing(p,up,r*2.2,0xffd9b8,.45,.5);fxSphere(p,r*1.2,0xffb36b,.25,.45);
  const d=p.distanceTo(P.pos);impactFrame(p,big&&d<120?1:0);gs.hitstop=Math.max(gs.hitstop,big?.1:.04);gs.shake=Math.max(gs.shake,clamp(1-d/90,0,1)*(.25+r*.07)*(t.kind==='enemy'?.3:1));sfx(big?'heavy':'boom',p)}
-export {bigHeld,cancelGrab,dropHeld,enemySlam,grabProbe,grabRad,heldBlast,releaseGrab,ripGround,rivalSlam,startGrab,throwHeld,updGrab,updHold,updThrown};
+export {bigHeld,cancelGrab,dropHeld,enemySlam,grabProbe,grabRad,groundBlast,heldBlast,releaseGrab,ripGround,rivalSlam,startGrab,throwHeld,updGrab,updHold,updThrown};

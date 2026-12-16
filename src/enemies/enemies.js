@@ -49,10 +49,10 @@ function damageEnemy(e,dmg,dir,at){if(e.held||e.thrown)return;
  maybeHeal(e.pos.clone().addScaledVector(up,1.2));
  if(e.type==='tank'||e.type==='armor'){if(gs.impT>.3)impactFrame(e.pos.clone().addScaledVector(up,2),1);if(e.type==='armor'){fxSphere(e.pos.clone().addScaledVector(up,2),7,0xff8a3c,.45,.6);sparks(e.pos.clone().addScaledVector(up,2),60,22);sfx('boom',e.pos)}burst(e.pos.clone().addScaledVector(up,2),0xff8a3c,10,.6,9);fxSphere(e.pos.clone().addScaledVector(up,2),4,0xff8a3c,.35,.6);if(Math.random()<.4)spawnOrb(e.pos.clone().addScaledVector(up,1.2))}
  else if(Math.random()<.04)spawnOrb(e.pos.clone().addScaledVector(up,1.2))}
-function damageArea(p,rad,dmg,o){o=o||{};
+function damageArea(p,rad,dmg,o){o=o||{}; // o.player: damage to the hero; at speed he shrugs off the debris and wrecks he flies through
  for(const e of gs.enemies)if(!e.ko&&capDist(e,p)<rad)damageEnemy(e,e.type==='boss'||e.type==='rival'?dmg*.3:dmg,e.pos.clone().sub(p).normalize());
  for(const c of gs.cars)if(!c.dead&&!c.fly&&c.pos.distanceTo(p)<rad+1)explodeCar(c);
- if(o.player&&P.pos.clone().addScaledVector(P.pos.clone().normalize(),1).distanceTo(p)<rad*.8)hurt(o.player)}
+ if(o.player&&P.stage<1&&P.pos.clone().addScaledVector(P.pos.clone().normalize(),1).distanceTo(p)<rad*.8)hurt(o.player)}
 
 // ---------- enemy weapons and behaviour: rifle and sniper fire, tank shells, the per-frame enemy update
 const _qe=new Q4();
@@ -152,7 +152,7 @@ function updEnemies(dt){SNIPED=0;SHW=[];gs.JETW=0;gs.MISW=0;
    if(dist>120){e.charge=Math.min(e.charge,0);hideSight(e.laser);continue}
    e.charge+=dt;
    if(e.charge<0){hideSight(e.laser);e.aim.copy(chest);continue}
-   if(P.dashT>0||P.intro){e.charge=-rnd(1.4,2.4);hideSight(e.laser);if(P.dashT>0)sparks(mp,6,5,[0xff3355]);continue}
+   if(P.dashT>0||P.stage>=2||P.intro){e.charge=-rnd(1.4,2.4);hideSight(e.laser);if(!P.intro)sparks(mp,6,5,[0xff3355]);continue}
    e.losT=(e.losT||0)-dt;if(e.losT<=0){e.losT=.12;e.los=sightLine(mp,chest,e.b)}
    if(!e.los){if(e.charge>0)e.charge=-rnd(.3,.8);hideSight(e.laser);e.beep=0;continue}
    SNIPED=Math.max(SNIPED,Math.min(1,e.charge/2.3));if(e.charge<2.3)e.aim.lerp(chest,1-Math.exp(-9*dt));

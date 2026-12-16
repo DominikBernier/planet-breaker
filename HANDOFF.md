@@ -6,7 +6,7 @@ Anime-styled 3D browser game: a superhero on a small spherical planet (radius R=
 - `npm install` once, then `npm run dev` → http://localhost:5173 (Vite). In dev, press ` (left of 1) for the tuning panel.
 - `npm run lint` — ESLint. Errors mean real breakage (an undefined name is usually a missing import); warnings (unused vars etc.) are informational.
 - `npm test` — Playwright smoke tests in headless Chromium (pointer lock and fullscreen are blocked by `tests/no-capture.js`; see CLAUDE.md for the testing rules) with software WebGL (no GPU needed), ~1.5 min. Reuses `npm run dev` if it is running.
-  - `tests/smoke.spec.js` (desktop): intro, every enemy kind, every view implements the view contract, the tuning panel, gore through the view, melee, grab/throw, dash, ball/beam/laser, carving and craters, dying → "Try again" → new planet, then the real render loop. Fails on any page or console error.
+  - `tests/smoke.spec.js` (desktop): intro, every enemy kind, every view implements the view contract, the tuning panel, gore through the view, melee, grab/throw, dash, flight stages, ball/beam/laser, carving and craters, dying → "Try again" → new planet, then the real render loop. Fails on any page or console error.
   - `tests/touch.spec.js` (phone, landscape): touch layout switches on, the jump and punch buttons work.
   - Run both after every change that moves code around.
 - `npm run build` → `dist/`.
@@ -27,6 +27,7 @@ Section headers inside files still start with `// ----------`.
 | `core/constants.js` | `R`, `G`, colours, shared geometries/materials, `fxMat`, `mat`, `cmat` |
 | `render/look.js` | post shader: cel shading, ink outlines, atmosphere/sky, impact frames; sparks, stars, `renderFrame` |
 | `audio/sound.js` | synth: wavetables, noise, filters, compressor, reverb; `sfx(kind,pos,vol)` |
+| `audio/wind.js` | looping wind and fire noise that follows flight speed |
 | `fx/debris.js` | instanced chunks (`chunk`), smoke puffs (`dust`) |
 | `fx/effects.js` | `fxSphere`/`fxRing`/`fxBeam`, converging energy motes |
 | `world/mapping.js` | city (u,v) ↔ sphere (`cmap`, `cinv`) |
@@ -39,6 +40,7 @@ Section headers inside files still start with `// ----------`.
 | `world/landmarks.js` | 10 landmark types `LMDEFS`, `makeStruct` |
 | `world/world.js` | `buildWorld` (planet generation; also runs on restart) |
 | `hero/player.js` | `updPlayer` (walk/fly/dash/heat re-entry/meteor strike/water), intro flight, `hurt`, death |
+| `hero/flight.js` | momentum flight: `flyVelocity`, dash charges (`flyBoost`, `updCharges`), speed stages (`updStage` sets `P.spdK` 0..1 and `P.stage` 0..4), what flying into buildings/enemies/the ground does per stage (`flightSmash`, `flightGround`), and the trench dug by low, fast flight (`digTrench`, numbers in `TUNE.dig`) |
 | `hero/combat.js` | punch combo `punch` → `strike` + `lunge` |
 | `hero/grab.js` | `startGrab`, `ripGround`, `HOLD`, `throwHeld`, `updThrown`, `throwImpact` |
 | `hero/ragdoll.js` | player ragdoll |
@@ -57,6 +59,8 @@ Section headers inside files still start with `// ----------`.
 | `ui/camera.js`, `ui/title.js` | over-the-shoulder camera; title-screen view |
 | `views/index.js` | **the view contract** (read its header) and `createView(type,d)`, the one place that decides which model an enemy gets |
 | `views/hero.js` | hero model, `hero.sockets`, `animHero` (animates from `P`), cape, ghosts, punch-range indicator, charge auras |
+| `views/flight-aura.js` | the wind streaks and fire around the flying hero, one look per speed stage (`LOOK`); both bend and trail behind turns, and fade out with the air (`airAt` in `hero/flight.js`) |
+| `views/space-rush.js` | speed in space: star dust that smears into lines, and a light trail |
 | `views/soldier.js` | soldier / sniper / heavy soldier / Warden model (`makeHumanoid`): walk cycle, flinch, `kick`, `part`/`detach` for gore |
 | `views/tank.js`, `views/jet.js` | tank (`aimBarrel`, `setBeacon`); jet (`thrust`, `JETPTS` breakup points) |
 | `views/rival.js` | Rival model; `update(e,dt)` blends its pose from its state machine (`e.st`), pulses the core, swings the cape; `struggle` |
@@ -72,6 +76,7 @@ Section headers inside files still start with `// ----------`.
 - **Logic vs rendering (see CLAUDE.md):** game state lives in plain data and views copy it onto meshes. Cars (`c.pos`, `c.q`, `c.rot`), projectiles (`pr.pos`), pickups (`o.pos`), the Rival's charging ball (`e.ballPos`) and the charge orb (`P.ab.pos`, `P.ab.sz`) and whatever the hero holds or throws (`gs.HOLD` / `gs.thrown` records: `pos`, `q`, `sc`; a held car shares `c.pos`/`c.q`; `syncHeldView` in views/movers.js) work this way; the hero model is placed by `placeHero(dt)` (views/hero.js) right after `updPlayer` in `step()`. Gameplay files (`enemies/`, `hero/`, `powers/`) no longer build meshes or materials: effect and small-object models (shots, sniper sight, jet trails, pickups, Rival orb/ball/fist flame/nova, the hero's charge orb, eye lasers and beam, fire cones, splats, grab cracks and torn-out chunks) come from `views/fx-models.js`; gameplay keeps the returned handle, passes it back to that file's functions, and adds/removes with `addModel`/`removeModel`. Falling building pieces keep their rigid-body state as data (`pc.pos`, `pc.q`, cells as `pc.core`/`pc.pid`); `views/pieces.js` builds their instanced cell meshes, hides cut cells and copies the transform after `updPieces`. Torn-off limbs fly as data (`GIBS` records: `pos`, `q`, `sc`; `syncGib` copies them onto the limb). Enemy models are posed from data: gameplay computes `e.modelPos`/`e.modelQ` (position and rotation, ragdoll and knockdown tilt included) and `poseEnemy(e)` copies them onto `m.root`; a held or thrown enemy's record shares those two. Socket positions are read through `socketWorld`/`socketPoint`/`worldPos` (views/fx-models.js). The hero's and the Rival's beams both come from `makeBeamFx` (colours `HEROBEAM`/`RIVALBEAM`); the Rival's beam logic (`beamFire`, `updBeam`) lives in `enemies/rival.js`. Still tangled: the world builders (`world/`) make their own meshes; logic calls effects and sound inline (only worth an event layer if logic should run without rendering). The eye laser starts at the head socket on purpose: it reads through the view contract, and a data origin would detach the beam from the eyes. Vector maths (`V3`, `Q4`, `THREE.Euler`) is currently treated as plain maths in logic, not as a rendering dependency.
 - **Views:** gameplay works from the entity (`e.pos`, `e.vel`, `e.st`, `P`) and talks to its model only through the view contract in `src/views/index.js`: `root` (placement), `sockets` (head, chest, fistR, muzzles), `update`, `glow`, `part`/`detach` and a few per-type verbs. ESLint makes reading model internals (`m.legs`, `m.armorM`, `hero.head`…) outside `src/views/` an error. New visual behaviour goes into the view as a method; gameplay calls it where the event happens.
 - **Tuning:** a number that changes how the game feels goes in `TUNE` (`core/tuning.js`) and is read where it is used (`TUNE.dash.speed`, never copied into a local at load time), so the panel can change it live. Visual-only numbers (effect sizes, colours) stay in the code.
+- **Flight and run upgrades:** speed is the Starborn's weapon. Stage thresholds are fractions of top speed (`TUNE.flight.stage1`..`stage4`); damage, hole size and speed loss per stage are `TUNE.impact.s1`..`s4`. Below `TUNE.impact.killStage` ramming only shoves enemies. `P.fwd` is where the player looks; `P.face` is where the body points (`updFace` in `hero/player.js`: the flight or run direction, or the aim while fighting). Upgrades earned during a run should multiply `stats` (`flyMax`, `flyAccel`, `impact` in `core/state.js`, reset by `resetRun`), never edit `TUNE`.
 - **Moving code between files:** use `node tools/relink.cjs . src/main.js moves.json` (see the header of that file; it keeps package imports such as `three` where they are). It moves whole statements and recomputes every file's imports/exports from scope analysis, so nothing is guessed from names. Then `npm run lint && npm test`.
 
 - Not in `TUNE` yet: the Rival's attack damage and timings (`enemies/rival.js`), knockback strengths, gravity `G`, item bonuses. Move them in when you start tuning them.

@@ -1,0 +1,116 @@
+import {sfx} from '../audio/sound.js';
+import {R} from '../core/constants.js';
+import {P,gs,items,stats} from '../core/state.js';
+import {TUNE} from '../core/tuning.js';
+import {Q4,V3,clamp,damp,pick,rnd} from '../core/util.js';
+import {capDist,damageArea,damageEnemy} from '../enemies/enemies.js';
+import {fireBlast,jetShatter} from '../enemies/jets.js';
+import {rivalArmored,rivalKnock} from '../enemies/rival.js';
+import {chunk,dust} from '../fx/debris.js';
+import {fxRing} from '../fx/effects.js';
+import {bigHeld,groundBlast,heldBlast} from './grab.js';
+import {land,meteorStrike} from './player.js';
+import {impactFrame,sparks,starFlash} from '../render/look.js';
+import {carveAll} from '../world/buildings.js';
+import {explodeCar,launchCar} from '../world/cars.js';
+import {carvePieces} from '../world/pieces.js';
+import {knockProps} from '../world/props.js';
+import {GR,furrowAt} from '../world/terrain.js';
+import {crater,trench,waterDepth} from '../world/water.js';
+// ---------- flight by momentum: speed builds up while you steer, carries on when you let go, and is the weapon.
+// P.spdK is speed / top speed (0..1) and P.stage the speed stage (0..4) that everything else reads: how much a
+// building or an enemy suffers (here), the wind and fire around the hero (views/flight-aura.js), camera and sound.
+// Numbers: TUNE.flight, TUNE.dash, TUNE.impact. Run upgrades multiply them through `stats` (core/state.js).
+
+// how thick the air is: 1 up to 80 m above the surface, 0 from 170 m. No air means no wind, no fire and no wind noise
+const airAt=p=>{const k=clamp((170-(p.length()-R))/90,0,1);return k*k*(3-2*k)};
+const maxSpeed=()=>TUNE.flight.maxSpeed*stats.flyMax*(1+.05*items.boots);
+// thin air: higher top speed and acceleration with altitude, so space is within reach
+const altMul=()=>1+clamp((P.pos.length()-R-40)/90,0,2.5);
+
+const _q=new Q4(),_ax=new V3();
+// velocity for one tick. w: where the player steers (length 0..1)
+function flyVelocity(dt,w){
+ const F=TUNE.flight,am=altMul(),cap=maxSpeed()*am,mag=w.length();let sp=P.vel.length();
+ P.boostT=Math.max(0,P.boostT-dt);P.turn=0;
+ if(gs.grab||P.ab){P.vel.multiplyScalar(Math.exp(-(gs.grab?8:2.5)*dt));return}
+ if(mag<.05){ // nothing pressed: glide, slowly losing speed
+  P.vel.setLength(Math.max(0,sp*Math.exp(-F.coast*dt)-4*dt));return}
+ const d=w.clone().divideScalar(mag);
+ if(sp<F.cruise*.6){P.vel.addScaledVector(d,F.cruiseAccel*dt).addScaledVector(P.vel.clone().addScaledVector(d,-P.vel.dot(d)),-Math.min(1,6*dt));return} // hovering: precise
+ const v=P.vel.clone().divideScalar(sp),dot=clamp(v.dot(d),-1,1),k=clamp(sp/cap,0,1);
+ if(dot<-.35){P.vel.addScaledVector(v,-Math.min(sp,F.brake*dt)).addScaledVector(d,F.accel*dt);return} // pulling back: brake
+ const ang=Math.acos(dot),turn=Math.min(ang,(F.turn+(F.turnMax-F.turn)*Math.sqrt(k))*dt);
+ if(ang>1e-4){_ax.crossVectors(v,d);if(_ax.lengthSq()>1e-8){v.applyAxisAngle(_ax.normalize(),turn);P.turn=_ax.dot(P.pos.clone().normalize())*Math.min(1,ang*1.6)*k}}
+ const want=cap*mag,acc=(sp<F.cruise?F.cruiseAccel:F.accel*stats.flyAccel*am*(P.boostT>0?TUNE.dash.boostAccel:1)*(1-.6*k*k))*Math.max(0,dot);
+ sp=sp<want?Math.min(want,sp+acc*dt):want+(sp-want)*Math.exp(-1.2*dt);
+ sp*=Math.exp(-F.turnLoss*Math.sin(ang)*dt); // hard turns cost some speed
+ P.vel.copy(v.multiplyScalar(sp))}
+// following the curve of the planet: level flight stays level
+function carryRound(up0){_q.setFromUnitVectors(up0,_ax.copy(P.pos).normalize());P.vel.applyQuaternion(_q)}
+
+// a dash charge in the air: a kick of speed toward d, then faster acceleration for a moment
+function flyBoost(d){const D=TUNE.dash,sp=P.vel.length(),keep=sp>1?sp*Math.max(0,(1+P.vel.dot(d)/sp)/2):0;
+ P.vel.copy(d).multiplyScalar(Math.max(sp*.2,Math.min(Math.max(sp,maxSpeed()*altMul()),keep+D.boost)));P.boostT=Math.min(D.boostTime*2.5,P.boostT+D.boostTime)}
+// dash charges refill one at a time
+function updCharges(dt){const n=TUNE.dash.charges;if(P.charges>=n){P.charges=n;P.chargeT=0;return}
+ P.chargeT+=dt/TUNE.dash.recharge;if(P.chargeT>=1){P.chargeT=0;P.charges++;sfx('pickup',null,.18)}}
+
+// speed stage, with a little hysteresis so it does not flicker at a threshold
+function updStage(on){const F=TUNE.flight,sp=on?P.vel.length():0;P.spdK=clamp(sp/maxSpeed(),0,1);
+ const at=[0,F.stage1,F.stage2,F.stage3,F.stage4];let s=P.stage;while(s<4&&P.spdK>=at[s+1])s++;while(s>0&&P.spdK<at[s]*.92)s--;P.stage=s;
+ if(on&&sp>6)P.dashDir.copy(P.vel).divideScalar(sp)}
+
+// flying into things: the faster, the bigger the hole, the harder the hit and the less it slows you down
+function flightSmash(up){const st=Math.max(1,P.stage),I=TUNE.impact['s'+st],pw=stats.impact,d=P.dashDir.clone(),r=I.radius*Math.sqrt(pw),dmg=I.dmg*pw;
+ const c=P.pos.clone().addScaledVector(up,1.2).addScaledVector(d,.9);
+ const n=carveAll(c,r,.5,d,1+.3*st)+carvePieces(c,r+.4,2+st);knockProps(c,r+2+st,12+6*st,d);
+ for(const e of gs.enemies)if(!e.ko&&!e.dead&&!e.held&&!e.thrown&&!(gs.T-e.ramAt<.5)&&capDist(e,c)<r){e.ramAt=gs.T;hitEnemy(e,d,c,st,dmg,up)}
+ for(const k of gs.cars)if(!k.dead&&!k.held&&!k.thrown&&k.pos.distanceTo(c)<r+1.5){if(st>=3)explodeCar(k);else if(!k.fly)launchCar(k,d)}
+ if(!n)return;
+ if(bigHeld()){heldBlast(c.clone().addScaledVector(d,1.5),false);P.vel.multiplyScalar(.6);return}
+ if(P.impCd>0)return;
+ const fresh=gs.T-(P.smashAt===undefined?-9:P.smashAt)>.8;P.impCd=.14;P.smashAt=gs.T;P.vel.multiplyScalar(1-clamp(I.slow,0,1));
+ sparks(c,14+6*st,14+5*st,null,d);dust(c,2+.5*st,2);gs.shake=Math.max(gs.shake,.18+.1*st);
+ if(st<4){impactFrame(c,0);starFlash(c,r*2.2,0xffffff,.14);sfx(st>=3?'heavy':'hit',null,.8);if(fresh)gs.hitstop=Math.max(gs.hitstop,.02+.015*st);return}
+ // top speed: the hero is the bomb
+ const b=TUNE.impact.blastRadius*Math.sqrt(pw);carveAll(c,b,.35,d,2);carvePieces(c,b+.5,8);damageArea(c,b+2,TUNE.impact.blastDmg*pw);knockProps(c,b*2,30);
+ fireBlast(c,.85,true);dust(c,4,3,0x3a3236);fxRing(c,d,b*2,0xffb36b,.4,.7);starFlash(c,12,0xffc48a,.2);impactFrame(c,fresh?1:0);if(fresh)gs.hitstop=Math.max(gs.hitstop,.07)}
+function hitEnemy(e,d,c,st,dmg,up){const big=e.type==='rival'||e.type==='boss',heavy=big||e.type==='tank'||e.type==='armor';
+ sparks(c,12+5*st,14+4*st,null,d);sfx(st>=3||heavy?'heavy':'hit',null,.8);gs.shake=Math.max(gs.shake,.15+.08*st);impactFrame(c,0);
+ if(heavy)P.vel.multiplyScalar(1-Math.min(.8,TUNE.impact['s'+st].slow*2.5));
+ if(e.type==='jet'){e.lastHit=c.clone();if(e.hp<=dmg)jetShatter(e,d.clone(),c);else damageEnemy(e,dmg,d,c);return}
+ if(e.type==='rival'&&rivalArmored(e)){rivalKnock(e,d,c);P.vel.multiplyScalar(.6);return} // wound up for an attack: you bounce off
+ if(!big&&st<TUNE.impact.killStage){ // not fast enough to kill: send them flying back, hurt but alive
+  damageEnemy(e,Math.min(dmg*.2,Math.max(0,e.hp-1)),null,c);const v=P.vel.length()*TUNE.impact.shove*(heavy?.45:1);
+  e.vel.copy(d).addScaledVector(up,-d.dot(up)).multiplyScalar(8+v).addScaledVector(up,heavy?3:7);e.stag=heavy?.7:1.3;e.cd=Math.max(e.cd,1.2);if(e.type==='sniper'&&e.charge>0)e.charge=-1;return}
+ damageEnemy(e,big?dmg*TUNE.impact.bossMul:dmg,d,c);if(e.dead||e.ko)return;
+ if(e.type==='rival'){if(st>=3)rivalKnock(e,d,c,.5+.15*st);else{e.vel.addScaledVector(d,14);if(e.st==='hover'){e.st='recover';e.t=0}}return}
+ e.vel.addScaledVector(d,heavy?5:13).addScaledVector(up,heavy?1:5);e.stag=heavy?.4:.8;e.cd=Math.max(e.cd,.9);if(e.type==='sniper'&&e.charge>0)e.charge=-1}
+
+// low and fast: the hero ploughs a trench along his path and throws the dirt out to both sides
+function digTrench(up){const D=TUNE.dig,k=clamp((P.spdK-D.from)/Math.max(.05,.95-D.from),0,1);
+ const h=P.pos.length()-GR(P.pos)+furrowAt(P.pos),reach=D.reach*(.45+.55*k),lo=clamp(1.3*(1-h/reach),0,1); // height over the ground as it was before digging
+ if(k<=0||lo<=0||waterDepth(P.pos)>.3){P.dig=null;return}
+ const d=P.vel.clone().addScaledVector(up,-P.vel.dot(up));if(d.lengthSq()<1)return;d.normalize();
+ if(!P.dig)P.dig=P.pos.clone().addScaledVector(d,-1);else if(P.dig.distanceToSquared(P.pos)<5)return;
+ const w=(2.3+(D.width-2.3)*k)*(.75+.25*lo)*Math.sqrt(stats.impact),dep=(.6+(D.depth-.6)*k)*lo,side=new V3().crossVectors(d,up);
+ trench(P.dig,P.pos.clone().addScaledVector(d,w*.9),w,dep);P.dig.copy(P.pos); // a little ahead too, so he flies in the trench and not into its end
+ const g=P.pos.clone().setLength(GR(P.pos)+dep*.6);knockProps(g,w*2,10+10*k,d);
+ for(const s of[-1,1]){for(let i=0;i<2+5*k;i++)chunk(g.clone().addScaledVector(side,s*w*rnd(.5,1)).addScaledVector(d,rnd(-1,2)),side.clone().multiplyScalar(s*rnd(4,9)*(.6+k)).addScaledVector(up,rnd(5,12)*(.6+.6*k)).addScaledVector(d,rnd(4,12)),rnd(.25,.6)*(.7+.8*k),pick(DIRT));
+  if(Math.random()<.5)dust(g.clone().addScaledVector(side,s*w),1.2+2*k,1,0x6f5f58)}
+ gs.shake=Math.max(gs.shake,.06+.14*k*lo);sfx('crumble',null,.25+.5*k*lo)}
+const DIRT=[0x6f5f58,0x5a4a48,0x8a7a6a,0x4a3a3c];
+// meeting the ground at speed. vIn: velocity along up before contact. Steep and fast is a slam (true = landed);
+// shallow just skims along
+function flightGround(up,vIn){const st=P.stage,sp=P.dashDir.dot(up);if(st<2||vIn>-12||sp>-.5){
+  if(st>=2&&P.impCd<=0){P.impCd=.1;dust(P.pos.clone(),1.2+.4*st,1);sparks(P.pos.clone().addScaledVector(up,.2),6,8,null,up)}return false}
+ const p=P.pos.clone().setLength(GR(P.pos));
+ if(st===4)meteorStrike(p,.45,false);else if(st===3)groundBlast(p,false);
+ else{crater(p,3.6,1.3);carveAll(p,3.5,.6,null,1.4);knockProps(p,9,18);damageArea(p,5,60);dust(p,3,4);sparks(p,30,16);fxRing(p.clone().addScaledVector(up,.3),up,9,0xffffff,.4,.6);impactFrame(p,0);gs.hitstop=Math.max(gs.hitstop,.05);gs.shake=Math.max(gs.shake,.5);sfx('heavy',p)}
+ P.vel.copy(up).multiplyScalar(7);P.boostT=0;P.dashT=0;land(up);P.mom=false;updStage(false);return true}
+// leaving flight keeps the speed: a dive with the engine off still hits like one
+function cutFlight(){P.fly=false;P.mom=P.stage>=1}
+// lean into turns
+function updBank(dt){P.bank=damp(P.bank,P.fly&&!P.rag?clamp(P.turn*1.5,-.9,.9):0,5,dt);if(!P.fly)P.turn=0}
+export {airAt,carryRound,cutFlight,digTrench,flightGround,flightSmash,flyBoost,flyVelocity,maxSpeed,updBank,updCharges,updStage};
