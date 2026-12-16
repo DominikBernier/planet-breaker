@@ -32,23 +32,28 @@ const maxSpeed=()=>TUNE.flight.maxSpeed*stats.flyMax*(1+.05*items.boots);
 const altMul=()=>1+clamp((P.pos.length()-R-40)/90,0,2.5);
 
 const _q=new Q4(),_ax=new V3();
-// velocity for one tick. w: where the player steers (length 0..1)
-function flyVelocity(dt,w){
- const F=TUNE.flight,am=altMul(),cap=maxSpeed()*am,mag=w.length();let sp=P.vel.length();
+// velocity for one tick. w: where the player steers (length 0..1). back: he is backing away, no top speed in reverse
+// Up to cruise speed he goes where he is told right away, in any direction. Above it momentum takes over (grip 1 -> 0).
+function flyVelocity(dt,w,back){
+ const F=TUNE.flight,am=altMul(),cap=maxSpeed()*am,mag=w.length(),cr=F.cruise*am;let sp=P.vel.length();
+ const g=clamp((sp/cr-1)/.6,0,1),grip=1-g*g*(3-2*g);
  P.boostT=Math.max(0,P.boostT-dt);P.turn=0;
  if(gs.grab||P.ab){P.vel.multiplyScalar(Math.exp(-(gs.grab?8:2.5)*dt));return}
  if(mag<.05){ // nothing pressed: glide, slowly losing speed
-  P.vel.setLength(Math.max(0,sp*Math.exp(-F.coast*dt)-4*dt));return}
+  P.vel.setLength(Math.max(0,sp*Math.exp(-(F.coast+(F.handling-F.coast)*grip*(1-P.lunge))*dt)-4*dt));return}
  const d=w.clone().divideScalar(mag);
- if(sp<F.cruise*.6){P.vel.addScaledVector(d,F.cruiseAccel*dt).addScaledVector(P.vel.clone().addScaledVector(d,-P.vel.dot(d)),-Math.min(1,6*dt));return} // hovering: precise
+ const top=cap*mag*(back?.3:1),push=F.accel*stats.flyAccel*am*(P.boostT>0?TUNE.dash.boostAccel:1),e=1-Math.exp(-F.handling*dt),al=P.vel.dot(d);
+ // cruise handling: sideways speed fades, speed along d is pulled up to cruise and then keeps building
+ const near=P.vel.clone().addScaledVector(d,-al).multiplyScalar(1-e).addScaledVector(d,al<top?Math.min(Math.max(top,al),al+Math.max((cr*mag-al)*e,push*dt*clamp(al/cr,0,1))):al);
+ if(grip>=1||sp<.01){P.vel.copy(near);return}
  const v=P.vel.clone().divideScalar(sp),dot=clamp(v.dot(d),-1,1),k=clamp(sp/cap,0,1);
- if(dot<-.35){P.vel.addScaledVector(v,-Math.min(sp,F.brake*dt)).addScaledVector(d,F.accel*dt);return} // pulling back: brake
+ if(dot<-.35){P.vel.addScaledVector(v,-Math.min(sp,F.brake*dt)).addScaledVector(d,F.accel*dt).lerp(near,grip);return} // pulling back: brake
  const ang=Math.acos(dot),turn=Math.min(ang,(F.turn+(F.turnMax-F.turn)*Math.sqrt(k))*dt);
  if(ang>1e-4){_ax.crossVectors(v,d);if(_ax.lengthSq()>1e-8){v.applyAxisAngle(_ax.normalize(),turn);P.turn=_ax.dot(P.pos.clone().normalize())*Math.min(1,ang*1.6)*k}}
- const want=cap*mag,acc=(sp<F.cruise?F.cruiseAccel:F.accel*stats.flyAccel*am*(P.boostT>0?TUNE.dash.boostAccel:1)*(1-.6*k*k))*Math.max(0,dot);
+ const want=top,acc=push*(1-.6*k*k)*Math.max(0,dot);
  sp=sp<want?Math.min(want,sp+acc*dt):want+(sp-want)*Math.exp(-1.2*dt);
  sp*=Math.exp(-F.turnLoss*Math.sin(ang)*dt); // hard turns cost some speed
- P.vel.copy(v.multiplyScalar(sp))}
+ P.vel.copy(v.multiplyScalar(sp)).lerp(near,grip)}
 // following the curve of the planet: level flight stays level
 function carryRound(up0){_q.setFromUnitVectors(up0,_ax.copy(P.pos).normalize());P.vel.applyQuaternion(_q)}
 
@@ -111,9 +116,7 @@ function flightGround(up,vIn){const st=P.stage,sp=P.dashDir.dot(up);if(st<2||vIn
  const p=P.pos.clone().setLength(GR(P.pos));
  if(st===4)meteorStrike(p,.45,false);else if(st===3)groundBlast(p,false);
  else{crater(p,3.6,1.3);carveAll(p,3.5,.6,null,1.4);knockProps(p,9,18);damageArea(p,5,60);dust(p,3,4);sparks(p,30,16);fxRing(p.clone().addScaledVector(up,.3),up,9,0xffffff,.4,.6);impactFrame(p,0);gs.hitstop=Math.max(gs.hitstop,.05);gs.shake=Math.max(gs.shake,.5);sfx('heavy',p)}
- P.vel.copy(up).multiplyScalar(7);P.boostT=0;P.dashT=0;land(up);P.mom=false;updStage(false);return true}
-// leaving flight keeps the speed: a dive with the engine off still hits like one
-function cutFlight(){P.fly=false;P.mom=P.stage>=1}
+ P.vel.copy(up).multiplyScalar(7);P.boostT=0;P.dashT=0;land(up);updStage(false);return true}
 // lean into turns
 function updBank(dt){P.bank=damp(P.bank,P.fly&&!P.rag?clamp(P.turn*1.5,-.9,.9):0,5,dt);if(!P.fly)P.turn=0}
-export {airAt,carryRound,dashMax,cutFlight,digTrench,flightGround,flightSmash,flyBoost,flyVelocity,maxSpeed,updBank,updCharges,updStage};
+export {airAt,carryRound,dashMax,digTrench,flightGround,flightSmash,flyBoost,flyVelocity,maxSpeed,updBank,updCharges,updStage};

@@ -19,7 +19,7 @@ import {crater} from '../world/water.js';
 const _qr=new Q4(),_rgY=new V3(0,1,0);
 function ragdoll(v){if(P.ab){const A=P.ab;if(A.t/1.7>=1){const pu=P.pos.clone().normalize(),d=v.clone().normalize(),side=new V3().crossVectors(d,pu).normalize(),ang=(Math.random()<.5?-1:1)*rnd(.35,.7);
   const dd=d.applyAxisAngle(pu,ang).addScaledVector(pu,rnd(.05,.25)).normalize();abRelease(A.kind,dd);toast('Deflected!','')}else abCancel()}if(gs.HOLD&&gs.HOLD.kind!=='rival')dropHeld();if(gs.grab)cancelGrab();gs.lmb=false;P.charge=0;P.hold=0;
- P.vel.copy(v);P.rag=1;P.knockT=0;P.fly=false;P.dashT=0;P.mom=false;P.ragA=0;P.ragSkid=false;P.ragD=0;P.ragT=0;P.ragFree=9;
+ P.vel.copy(v);P.rag=1;P.knockT=0;P.fly=false;P.dashT=0;P.ragA=0;P.ragSkid=false;P.ragD=0;P.ragT=0;P.ragFree=9;
  P.ragAx.set(rnd(-1,1),rnd(-.25,.25),rnd(-1,1)).normalize();if(P.ragAx.lengthSq()<.1)P.ragAx.set(1,0,0);
  const c=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2*SZ);impactFrame(c,1);gs.hitstop=Math.max(gs.hitstop,.09);gs.shake=Math.max(gs.shake,.8);starFlash(c,9,0xffffff,.22);sfx('heavy',null,.9)}
 function updRag(dt){P.ragT+=dt;P.ragFree+=dt;const up=P.pos.clone().normalize(),vr=P.vel.dot(up),tan=Math.sqrt(Math.max(0,P.vel.lengthSq()-vr*vr));

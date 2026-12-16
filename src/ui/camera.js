@@ -20,8 +20,9 @@ function updCamera(dt){
  const maxD=(P.fly?12-1.5*P.spdK:10.5)*CAMD+(P.ab?6*Math.min(1,P.ab.t/1.2):0)+(gs.PB&&gs.PB.fade<0?5:0);let want=maxD;for(let t=.5;t<=maxD;t+=.5){_v.copy(sh).addScaledVector(dir,-t);if(_v.length()<Math.max(GR(_v),waterR(_v))+.5||(!P.rag&&solidAt(_v))){want=Math.max(P.rag?3:.9,t-.7);break}}
  gs.camDist=gs.snapCam?want:damp(gs.camDist,want,want<gs.camDist?(P.rag?6:30):(P.ab||gs.PB?2.5:5),dt);
  const cpos=sh.clone().addScaledVector(dir,-gs.camDist);
- if(gs.snapCam){camera.position.copy(cpos);gs.snapCam=false}else camera.position.lerp(cpos,1-Math.exp(-Math.max(P.dashT>0?(P.fly?13:7):22,P.vel.length()/(P.dashT>0?4.5:2.2))*dt));
- const fovT=70+(P.fly?5:0)+19*P.spdK+(P.dashT>0?(P.fly?17:13):0);camera.fov=damp(camera.fov,fovT,P.dashT>0?14:4,dt);if(P.stage>=3&&gs.state==='play')gs.shake=Math.max(gs.shake,.05*(P.stage-2));camera.near=.35+3.6*spaceAlt();postU.near.value=camera.near;camera.updateProjectionMatrix();
+ const dk=P.fly?Math.min(1,P.lunge*1.6):P.dashT>0?1:0; // how much of a dash the camera shows; eases out in flight
+ if(gs.snapCam){camera.position.copy(cpos);gs.snapCam=false}else camera.position.lerp(cpos,1-Math.exp(-Math.max(22-(P.fly?9:15)*dk,P.vel.length()/(2.2+2.3*dk))*dt));
+ const fovT=70+(P.fly?5:0)+19*P.spdK+(P.fly?17:13)*dk;camera.fov=damp(camera.fov,fovT,P.dashT>0?14:4,dt);if(P.stage>=3&&gs.state==='play')gs.shake=Math.max(gs.shake,.05*(P.stage-2));camera.near=.35+3.6*spaceAlt();postU.near.value=camera.near;camera.updateProjectionMatrix();
  if(gs.shake>0){camera.position.add(rndDir().multiplyScalar(gs.shake*.5));gs.shake=Math.max(0,gs.shake-dt)}
  camera.up.crossVectors(r,dir);camera.lookAt(sh.addScaledVector(dir,16));
  sun.position.copy(P.pos).addScaledVector(up,120).addScaledVector(r,70).addScaledVector(P.fwd,-30);sun.target.position.copy(P.pos);sun.target.updateMatrixWorld();

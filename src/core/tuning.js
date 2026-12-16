@@ -11,14 +11,13 @@ const TUNE={
   groundAccel:14,    // how fast ground speed reaches what you press (higher = snappier)
   airAccel:5,        //   the same while jumping or falling
   jump:12.5,           // jump launch speed
-  jumps:2,           // jumps in a row before landing (2 = double jump)
-  flyDelay:.22,      // hold Space this long in the air to take off
+  flyDelay:.22,      // keep holding Space this long after a jump to take off (pressing it again in the air flies at once)
  },
  flight:{            // speed builds up while you fly. Upgrades raise it through `stats` (core/state.js)
   maxSpeed:50,       // top speed of a new run near the ground (up to x3.5 high above); +5% per Boots item
-  accel:12.5,          // how fast speed builds above cruise (fades near the top)
-  cruise:13,         // setting off, up to this speed...
-  cruiseAccel:10,    //   ...uses this acceleration (higher = quicker off the mark)
+  accel:12.5,          // how fast speed builds (fades near the top)
+  cruise:13,         // up to this speed he flies like he walks: straight to it, in any direction, and stops when you let go
+  handling:4.5,      //   how fast he follows the stick there (higher = snappier)
   turn:6,            // steering, radians per second, when slow
   turnMax:1.7,       //   and at top speed
   turnLoss:.35,      // speed lost in hard turns
@@ -38,7 +37,8 @@ const TUNE={
   boost:14,          // in flight: speed added at once...
   boostTime:1.2,     //   ...then this long (dashes add up)...
   boostAccel:2.2,    //   ...of acceleration multiplied by this
-  lunge:58,          // in flight: extra speed during the dash itself, fading out over `time`
+  lunge:50,          // in flight: extra burst of speed at the start of a dash...
+  fade:.65,          //   ...easing out over this long
  },
  dig:{               // flying fast and low ploughs a trench; everything grows from from to top speed
   from:.4,           // share of full (stage 4) speed where it starts

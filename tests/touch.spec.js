@@ -19,13 +19,13 @@ test('touch controls boot and work without errors', async ({ page }) => {
   expect(await page.evaluate(() => !!window.__pb.P.intro)).toBe(false);
   await page.waitForTimeout(500);
 
-  // jump: the jump handler runs (spaceT resets) and the hero takes off (jump count goes up)
+  // jump: the jump handler runs (spaceT resets) and the hero takes off (upward speed)
   await page.evaluate(() => { window.__pb.P.spaceT = 9; });
   await page.locator('#touch [data-a=jump]').tap();
   await page.waitForTimeout(100);
-  const j = await page.evaluate(() => { const pb = window.__pb; return { spaceT: pb.P.spaceT, jumps: pb.P.jumps, rag: pb.P.rag, grab: !!pb.gs.grab, state: pb.gs.state }; });
+  const j = await page.evaluate(() => { const pb = window.__pb; return { spaceT: pb.P.spaceT, up: pb.P.vel.dot(pb.P.pos.clone().normalize()), rag: pb.P.rag, grab: !!pb.gs.grab, state: pb.gs.state }; });
   expect(j.spaceT, 'jump button presses jump ' + JSON.stringify(j)).toBeLessThan(1);
-  expect(j.jumps, 'hero jumped').toBeGreaterThan(0);
+  expect(j.up, 'hero jumped').toBeGreaterThan(5);
 
   // punch: the combo timer resets when a punch is thrown
   await page.evaluate(() => { window.__pb.P.punchT = 9; });

@@ -3,7 +3,6 @@ import {GOAL,ITEMS,SZ} from '../core/constants.js';
 import {camera,renderer} from '../core/renderer.js';
 import {P,gs,items,setBuild} from '../core/state.js';
 import {dashMax} from '../hero/flight.js';
-import {TUNE} from '../core/tuning.js';
 import {$,TOUCH,clamp} from '../core/util.js';
 import {SHW,SNIPED,sightLine} from '../enemies/enemies.js';
 import {spawnBoss} from '../enemies/spawn.js';

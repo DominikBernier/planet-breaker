@@ -131,14 +131,15 @@ test('game boots and every major system runs without errors', async ({ page }) =
       const key = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
       const step = n => { for (let i = 0; i < n; i++) { P.hp = P.max; P.rag = 0; P.knockT = 0; pb.step(1 / 60); } };
       const air = h => { P.fly = true; P.flyT = 1; P.boostT = 0; P.pos.setLength(150 + h); P.vel.set(0, 0, 0); pb.setPitch(0); };
-      key('ShiftLeft', false); pb.setBuild('start'); air(30);
+      key('ShiftLeft', false); pb.setBuild('start'); air(60);
       key('KeyW', true); step(600); out.startLate = P.stage; P.charges = 2; pb.startDash(); step(3); out.startDash = P.stage; step(90); out.startAfter = P.stage; key('KeyW', false);
-      pb.setBuild('endgame'); air(30); key('KeyW', true); step(60); out.early = P.stage; step(600); out.late = P.stage; out.fast = P.vel.length();
+      pb.setBuild('endgame'); air(60); key('KeyW', true); step(60); out.early = P.stage; step(600); out.late = P.stage; out.fast = P.vel.length();
       key('KeyW', false); step(30); out.glide = P.vel.length();
-      air(30); P.charges = 4; key('KeyW', true); pb.startDash(); out.charges = P.charges; step(60); out.dashed = P.vel.length(); out.spent = P.charges; step(200); out.refilled = P.charges; key('KeyW', false);
+      air(60); P.charges = 4; key('KeyW', true); pb.startDash(); out.charges = P.charges; step(60); out.dashed = P.vel.length(); out.spent = P.charges; step(200); out.refilled = P.charges; key('KeyW', false);
       // straight through a building at each end of the scale
-      const hit = (v, build) => { pb.setBuild(build); const b = pb.buildings.filter(b => !b.dead && !b.lm && b.ny > 20).sort((a, c) => c.alive - a.alive)[0], up = b.mid.clone().normalize(), d = pb.perp(up), a0 = b.alive;
-        P.fwd.copy(d); P.pos.copy(b.mid).addScaledVector(d, -(Math.max(b.nx, b.nz) / 2 + 6)); const l = b.mid.length(); air(0); P.pos.setLength(l); P.vel.copy(d).multiplyScalar(v); step(14); out[build + v] = P.vel.length() / v; step(36); return a0 - b.alive; };
+      const used = new Set(); // a fresh building each time: an old tunnel would let him straight through
+      const hit = (v, build) => { pb.setBuild(build); const b = pb.buildings.filter(b => !b.dead && !b.lm && b.ny > 20 && !used.has(b)).sort((a, c) => c.alive - a.alive)[0], up = b.mid.clone().normalize(), d = pb.perp(up), a0 = b.alive; used.add(b);
+        P.fwd.copy(d); P.pos.copy(b.mid).addScaledVector(d, -(Math.max(b.nx, b.nz) / 2 + 6)); const l = b.mid.length(); air(0); P.pos.setLength(l); P.vel.copy(d).multiplyScalar(v); let keep = 1; for (let i = 0; i < 50; i++) { const s = P.vel.length(); step(1); keep = Math.min(keep, P.vel.length() / s); } out[build + v] = keep; return a0 - b.alive; };
       out.slow = hit(26, 'endgame'); out.top = hit(85, 'endgame'); hit(48, 'start'); hit(48, 'endgame'); pb.setBuild('start');
       return out;
     });
@@ -182,6 +183,42 @@ test('game boots and every major system runs without errors', async ({ page }) =
     expect(r.lunge, 'a dash jumps ahead even at top speed').toBeGreaterThan(5);
     expect(r.buffered, 'a second press during a dash is kept').toBe(0);
     expect(r.denied).toBe(1);
+  });
+
+  await test.step('space jumps then flies; flight ends only on the ground, with C or a hard hit', async () => {
+    await free();
+    const r = await page.evaluate(() => {
+      const pb = window.__pb, P = pb.P, V = pb.THREE.Vector3, out = {};
+      const key = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
+      const calm = () => { for (const e of pb.gs.enemies) e.dead = true; for (const q of pb.gs.projs) q.life = 0; }; // nobody knocks him about
+      const step = n => { for (let i = 0; i < n; i++) { calm(); P.hp = P.max; P.rag = 0; P.knockT = 0; pb.step(1 / 60); } };
+      const tap = () => { key('Space', true); step(3); key('Space', false); };
+      const alt = () => P.pos.length() - 150 - pb.hAt(P.pos);
+      let n; // dry open ground
+      for (let i = 0; i < 20000; i++) { n = new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(); const q = n.clone().multiplyScalar(150); if (Math.abs(pb.hAt(q)) < 2 && !pb.waterDepth(q) && pb.buildings.every(b => b.mid.distanceTo(q) > 35)) break; }
+      const put = h => { P.fly = h > 0; P.flyT = 1; P.dashT = 0; P.boostT = 0; P.lgT = 0; P.pos.copy(n).setLength(150 + pb.hAt(n) + h); P.vel.set(0, 0, 0); pb.setPitch(0); };
+      key('ShiftLeft', false); put(0); step(20);
+      tap(); out.jump = !P.fly && alt() > 0.1; step(6); tap(); out.second = P.fly;
+      step(40); tap(); step(30); out.tapKeeps = P.fly; step(120); out.hovers = P.fly && alt() > 1;
+      // slow flight answers at once: reverse and stop
+      put(40); P.vel.copy(P.fwd).multiplyScalar(12); key('KeyS', true); step(36); out.back = P.vel.dot(P.fwd); key('KeyS', false); step(36); out.stopped = P.vel.length();
+      put(40); pb.setPitch(-1); key('Space', true); step(150); out.climb = P.vel.length(); key('Space', false);
+      put(0.3); step(60); out.low = P.fly;
+      put(6); key('KeyC', true); step(150); key('KeyC', false); out.c = P.fly; out.cAlt = alt();
+      put(25); P.vel.copy(n).multiplyScalar(-45); step(150); out.crash = P.fly;
+      return out;
+    });
+    expect(r.jump, 'first press jumps').toBe(true);
+    expect(r.second, 'second press flies at once').toBe(true);
+    expect(r.tapKeeps, 'tapping space in flight does not cancel it').toBe(true);
+    expect(r.hovers).toBe(true);
+    expect(r.back, 'reverses quickly at low speed').toBeLessThan(-7);
+    expect(r.stopped, 'stops quickly at low speed').toBeLessThan(2);
+    expect(r.climb, 'climbing builds speed even while looking down').toBeGreaterThan(30);
+    expect(r.low, 'touching the ground without C keeps flying').toBe(true);
+    expect(r.c, 'sinking onto the ground with C lands').toBe(false);
+    expect(Math.abs(r.cAlt)).toBeLessThan(0.5);
+    expect(r.crash, 'a crash ends flight').toBe(false);
   });
 
   await test.step('low fast flight digs a trench, and the hero can look straight down in the air', async () => {

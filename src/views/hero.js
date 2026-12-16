@@ -120,7 +120,7 @@ function animHero(dt){
  H.arms[0].sh.rotation.y=J('shLy',t.shLy!==undefined?t.shLy:punching&&arm==='L'?-t.ty:0,30,dt);H.arms[1].sh.rotation.y=J('shRy',t.shRy!==undefined?t.shRy:punching&&arm==='R'?-t.ty:0,30,dt);
  H.hips.position.x=gs.grab?Math.sin(gs.T*70)*.025*(.4+P.gcharge):0;
  H.torso.rotation.x=J('tx',t.tx,gs.grab?20:10,dt);H.torso.rotation.y=J('ty',t.ty,punching?(cb===3?22:30):10,dt);H.hips.position.y=J('hy',t.hy,14,dt);
- const hxv=J('hx',t.hx||0,P.dashT>0?14:6,dt);H.hips.rotation.x=!P.fly&&P.flipT<.42?-Math.PI*2*(P.flipT/.42):hxv;
+ const hxv=J('hx',t.hx||0,P.dashT>0?14:6,dt);H.hips.rotation.x=hxv;
  H.arms.forEach((a,i)=>a.fist.scale.setScalar(i===1&&P.charge>0?.22+.16*P.charge:i===P.side&&pt>.03&&pt<(cb===3?.32:.18)?(P.heavyT<.3&&P.heavyT>=0?.42:cb===3?.36:.3):.2));
  P.land=Math.max(0,P.land-dt);const sq=P.land>0?Math.sin(P.land/.2*Math.PI)*.18:0;H.root.scale.set(1+sq*.5,1-sq,1+sq*.5).multiplyScalar(SZ)}
 

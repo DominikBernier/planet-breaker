@@ -65,7 +65,7 @@ function renderFrame(rdt){cullHorizon();
  postU.ink.value=gs.impHeavy&&gs.impT<.035?1:gs.impHeavy&&gs.impT<.08?2:0;
  const dur=gs.impHeavy?.36:.15;postU.lines.value=gs.impT<dur?(1-gs.impT/dur)*(gs.impHeavy?1:.7)*(RM?.4:1):0;
  if(gs.impT<dur&&Math.random()<.5)postU.seed.value=Math.random()*100;
- postU.focus.value=Math.max(P.charge,P.dashT>0?(P.fly?.95:.55):0,clamp((P.spdK-.35)*1.3,0,.85),P.gcharge*.5);
+ postU.focus.value=Math.max(P.charge,P.fly?.95*Math.min(1,P.lunge*1.6):P.dashT>0?.55:0,clamp((P.spdK-.35)*1.3,0,.85),P.gcharge*.5);
  renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);
  postU.invProj.value.copy(camera.projectionMatrixInverse);postU.camW.value.copy(camera.matrixWorld);postU.up.value.copy(P.pos).normalize();postU.sunD.value.copy(sun.position).sub(gs.menuK>.5?ORIG:P.pos).normalize();postU.camP.value.copy(camera.position);postU.space.value=Math.max(gs.menuK*gs.menuK*(3-2*gs.menuK),spaceAlt());
  renderer.render(postScene,postCam)}
