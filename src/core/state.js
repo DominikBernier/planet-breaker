@@ -9,5 +9,10 @@ const P={pos:new V3(),vel:new V3(),fwd:new V3(0,0,1),face:new V3(0,0,1),aimT:0,d
  hold:0,charge:0,heavyT:9,knockT:0,rag:0,ragA:0,ragAx:new V3(1,0,0),ragDir:new V3(0,0,1),ragSkid:false,ragD:0,ragT:0,ragFree:9,charges:3,chargeT:0,boostT:0,stage:0,spdK:0,mom:false,turn:0,bank:0,fly:false,flyT:0,spaceT:9,throwT:9,impCd:0,gcharge:0,dashTot:0,wish3:new V3(),dashDir:new V3(0,0,1)};
 const keys={};
 // run upgrades multiply the hero's base numbers (TUNE) through these; resetRun puts them back to 1
-const stats={flyMax:1,flyAccel:1,impact:1};
-export {C,E1,E2,P,dirty,gs,items,keys,stats};
+const STATS0={flyMax:1,flyAccel:1,impact:1,flyCost:1,dashes:0,dashRate:1},stats={...STATS0};
+// flyMax, flyAccel, impact, dashRate multiply; flyCost multiplies the speed each hit costs; dashes adds charges.
+// Whole builds to test balance with, until real upgrades exist: a new run, and one that stacked flight upgrades.
+// The dev tuning panel switches between them; the choice holds for later runs too (resetRun applies it).
+const BUILDS={start:{},endgame:{flyMax:1.7,flyAccel:1.5,impact:1.2,flyCost:.15,dashes:2,dashRate:1.5}};gs.build='start';
+function setBuild(k){gs.build=k;Object.assign(stats,STATS0,BUILDS[k])}
+export {C,E1,E2,P,dirty,gs,items,keys,setBuild,stats};

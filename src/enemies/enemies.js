@@ -49,18 +49,23 @@ function damageEnemy(e,dmg,dir,at){if(e.held||e.thrown)return;
  maybeHeal(e.pos.clone().addScaledVector(up,1.2));
  if(e.type==='tank'||e.type==='armor'){if(gs.impT>.3)impactFrame(e.pos.clone().addScaledVector(up,2),1);if(e.type==='armor'){fxSphere(e.pos.clone().addScaledVector(up,2),7,0xff8a3c,.45,.6);sparks(e.pos.clone().addScaledVector(up,2),60,22);sfx('boom',e.pos)}burst(e.pos.clone().addScaledVector(up,2),0xff8a3c,10,.6,9);fxSphere(e.pos.clone().addScaledVector(up,2),4,0xff8a3c,.35,.6);if(Math.random()<.4)spawnOrb(e.pos.clone().addScaledVector(up,1.2))}
  else if(Math.random()<.04)spawnOrb(e.pos.clone().addScaledVector(up,1.2))}
-function damageArea(p,rad,dmg,o){o=o||{}; // o.player: damage to the hero; at speed he shrugs off the debris and wrecks he flies through
+function damageArea(p,rad,dmg,o){o=o||{}; // o.player: damage to the hero; from stage 3 he shrugs off the debris and wrecks he flies through
  for(const e of gs.enemies)if(!e.ko&&capDist(e,p)<rad)damageEnemy(e,e.type==='boss'||e.type==='rival'?dmg*.3:dmg,e.pos.clone().sub(p).normalize());
  for(const c of gs.cars)if(!c.dead&&!c.fly&&c.pos.distanceTo(p)<rad+1)explodeCar(c);
- if(o.player&&P.stage<1&&P.pos.clone().addScaledVector(P.pos.clone().normalize(),SZ).distanceTo(p)<rad*.8)hurt(o.player)}
+ if(o.player&&P.stage<3&&P.pos.clone().addScaledVector(P.pos.clone().normalize(),SZ).distanceTo(p)<rad*.8)hurt(o.player)}
 
 // ---------- enemy weapons and behaviour: rifle and sniper fire, tank shells, the per-frame enemy update
 const _qe=new Q4();
+const flyer=()=>P.fly&&P.vel.length()>TUNE.aa.from;
+// where to shoot to hit the hero if he keeps flying straight (he dodges by turning or dashing). spd: shot speed
+function leadAim(mp,target,spd){const v=P.vel,to=target.clone().sub(mp),a=v.lengthSq()-spd*spd,b=2*to.dot(v),c=to.lengthSq(),q=b*b-4*a*c;
+ let t=q<0||Math.abs(a)<1e-3?to.length()/spd:(-b-Math.sqrt(q))/(2*a);if(!(t>0))t=to.length()/spd;return target.clone().addScaledVector(v,Math.min(t,2)*TUNE.aa.lead)}
 function fire(e,mi,target,kind){const mp=socketWorld(e.m,e.m.sockets.muzzles[mi]);
+ const air=flyer(),vb=kind==='b'?TUNE.aa.bullet+(air?TUNE.aa.chase*P.vel.length():0):19+(air?TUNE.aa.chase*P.vel.length():0);if(air)target=leadAim(mp,target,vb);
  const dir=target.clone().sub(mp).normalize(),up=mp.clone().normalize();
  if(kind==='b'){dir.add(rndDir().multiplyScalar(.045)).normalize();const m=makeTracer(mp,dir);
-  gs.projs.push({pos:mp.clone(),m,v:dir.multiplyScalar(34),life:2.5,kind,dmg:TUNE.enemyDmg.rifle});fxSphere(mp,.35,0xffe08a,.06,.8)}
- else{const spd=19,t=target.distanceTo(mp)/spd,m=makeGrenade(mp);
+  gs.projs.push({pos:mp.clone(),m,v:dir.multiplyScalar(vb),life:2.5,kind,dmg:air?TUNE.aa.rifle:TUNE.enemyDmg.rifle});fxSphere(mp,.35,0xffe08a,.06,.8)}
+ else{const spd=vb,t=target.distanceTo(mp)/spd,m=makeGrenade(mp);
   gs.projs.push({pos:mp.clone(),m,v:dir.multiplyScalar(spd).addScaledVector(up,.5*G*.3*t),life:5,kind,dmg:e.type==='boss'?TUNE.enemyDmg.grenadeBoss:TUNE.enemyDmg.grenade});fxSphere(mp,1,0xff7a3c,.12,.7)}}
 function explode(p,rad,dmg){knockProps(p,rad*1.6,15);sparks(p,20,14,[0xffb36b,0xfff1a8,0xff6a3c]);starFlash(p,rad*1.6,0xffa060,.18);burst(p,0xff8a3c,8,.5,8);burst(p,0x55504a,6,.5,6);fxSphere(p,rad,0xff8a3c,.3,.6);dust(p,3,2,0x6a625a);sfx('boom',p,.7);carveAll(p,2.6,.7,null);
  const hd=P.pos.clone().addScaledVector(P.pos.clone().normalize(),SZ),d=hd.distanceTo(p);if(d<rad)hurt(Math.round(dmg*(1-d/rad*.5)));
@@ -68,12 +73,13 @@ function explode(p,rad,dmg){knockProps(p,rad*1.6,15);sparks(p,20,14,[0xffb36b,0x
  gs.shake=Math.max(gs.shake,clamp(1-d/40,0,1)*.35)}
 function updProjs(dt){const hd=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.1*SZ);
  for(const pr of gs.projs){pr.life-=dt;const p=pr.pos,up=_v.copy(p).normalize();if(pr.kind==='s')pr.v.addScaledVector(up,-G*.3*dt);p.addScaledVector(pr.v,dt);
-  const dHit=hd.distanceTo(p);
+  // closest the two came during this step: both can move more than a hit radius in one frame
+  const rel=p.clone().sub(hd),mv=pr.v.clone().sub(P.vel).multiplyScalar(dt),dHit=rel.addScaledVector(mv,-clamp(rel.dot(mv)/(mv.lengthSq()||1),0,1)).length();
   if(pr.kind==='e'){pr.t+=dt;if(pr.t<.5)pr.v.lerp(hd.clone().sub(p).normalize().multiplyScalar(64),1-Math.exp(-.8*dt));gs.atmo=Math.max(gs.atmo,.8);
    if(Math.random()<.8)sparkV(p.clone().add(rndDir().multiplyScalar(4)),pr.v.clone().multiplyScalar(-.3),pick([0xff4fd0,0xffffff]),.3);
    if(dHit<4||p.length()<GR(p)+1.5||solidAt(p)||pr.life<=0){novaStart(p.clone());pr.life=0}}
   else if(pr.kind==='missile'){pr.t+=dt;const want=hd.clone().sub(p).normalize(),cur=pr.v.clone().normalize(),a2=Math.acos(clamp(cur.dot(want),-1,1));
-   if(pr.t>.25&&a2>1e-4){const ax=new V3().crossVectors(cur,want).normalize();cur.applyAxisAngle(ax,Math.min(a2,2.1*dt))}pr.v.copy(cur).multiplyScalar(Math.min(58,52+pr.t*4));gs.MISW=1;
+   if(pr.t>.25&&a2>1e-4){const ax=new V3().crossVectors(cur,want).normalize();cur.applyAxisAngle(ax,Math.min(a2,2.1*dt))}pr.v.copy(cur).multiplyScalar(Math.max(Math.min(58,52+pr.t*4),Math.min(110,P.vel.length()*TUNE.aa.missile)));gs.MISW=1;
    if(Math.random()<.9)dust(p.clone().addScaledVector(cur,-.8),.5,1,0xe0dcd4);if(dHit<2.2||p.length()<GR(p)+.3||solidAt(p)||pieceAt(p)||pr.life<=0){missileBlast(p.clone());pr.life=0}}
   else if(pr.kind==='shell'){pr.v.addScaledVector(up,-pr.g*dt);if(Math.random()<.6)sparkV(p.clone(),pr.v.clone().multiplyScalar(-.15).add(rndDir().multiplyScalar(2)),pick([0xffa040,0xffd166]),.3);if(Math.random()<.25)dust(p.clone(),.7,1,0x9a9080);
    if(dHit<2.2||p.length()<GR(p)+.3||solidAt(p)||pieceAt(p)||pr.life<=0){shellBlast(p.clone());pr.life=0}}
@@ -150,12 +156,12 @@ function updEnemies(dt){SNIPED=0;SHW=[];gs.JETW=0;gs.MISW=0;
    if(!e.laser)e.laser=makeSight();
    const mp=socketWorld(m,m.sockets.muzzles[0]);
    if(dist>120){e.charge=Math.min(e.charge,0);hideSight(e.laser);continue}
-   e.charge+=dt;
+   const air=flyer();e.charge+=dt*(P.stage>=2?TUNE.aa.lock:1);
    if(e.charge<0){hideSight(e.laser);e.aim.copy(chest);continue}
-   if(P.dashT>0||P.stage>=2||P.intro){e.charge=-rnd(1.4,2.4);hideSight(e.laser);if(!P.intro)sparks(mp,6,5,[0xff3355]);continue}
+   if(P.dashT>0||P.intro){e.charge=-rnd(1.4,2.4);hideSight(e.laser);if(!P.intro)sparks(mp,6,5,[0xff3355]);continue}
    e.losT=(e.losT||0)-dt;if(e.losT<=0){e.losT=.12;e.los=sightLine(mp,chest,e.b)}
    if(!e.los){if(e.charge>0)e.charge=-rnd(.3,.8);hideSight(e.laser);e.beep=0;continue}
-   SNIPED=Math.max(SNIPED,Math.min(1,e.charge/2.3));if(e.charge<2.3)e.aim.lerp(chest,1-Math.exp(-9*dt));
+   SNIPED=Math.max(SNIPED,Math.min(1,e.charge/2.3));if(air){if(e.charge<2.1)e.aim.lerp(chest.clone().addScaledVector(P.vel,(2.45-e.charge)/TUNE.aa.lock*TUNE.aa.lead),1-Math.exp(-14*dt))}else if(e.charge<2.3)e.aim.lerp(chest,1-Math.exp(-9*dt)); // a flyer is led; turn once the sight locks and it misses
    const d=e.aim.clone().sub(mp).normalize(),end=mp.clone().addScaledVector(d,mp.distanceTo(e.aim)+6),l=mp.distanceTo(end);
    
    const lock=e.charge>=1.8,w=lock?.1:.05;showSight(e.laser,mp,end,d,w,l,lock?(Math.sin(gs.T*40)>0?.95:.45):.25+.4*e.charge/1.8);if(lock&&!e.beep){e.beep=1;sfx('charged',mp,.35)}

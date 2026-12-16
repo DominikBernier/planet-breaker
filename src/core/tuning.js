@@ -14,8 +14,8 @@ const TUNE={
   jumps:2,           // jumps in a row before landing (2 = double jump)
   flyDelay:.22,      // hold Space this long in the air to take off
  },
- flight:{            // speed builds up while you fly; the stages are fractions of maxSpeed
-  maxSpeed:85,      // top speed near the ground (up to x3.5 high above); +5% per Boots item
+ flight:{            // speed builds up while you fly. Upgrades raise it through `stats` (core/state.js)
+  maxSpeed:50,       // top speed of a new run near the ground (up to x3.5 high above); +5% per Boots item
   accel:12.5,          // how fast speed builds above cruise (fades near the top)
   cruise:13,         // setting off, up to this speed...
   cruiseAccel:10,    //   ...uses this acceleration (higher = quicker off the mark)
@@ -24,14 +24,15 @@ const TUNE={
   turnLoss:.35,      // speed lost in hard turns
   coast:.45,         // how fast speed fades when you let go (higher = stops sooner)
   brake:46,          // pulling back against your motion
-  stage1:.25,        // a white outline of wind
-  stage2:.45,        // stronger wind
-  stage3:.7,         // fire starts to form
-  stage4:.93,        // a huge aura of fire; smashing through a building explodes
+  over:1.3,          // dashes can push you past top speed, up to this many times it, for a moment
+  at1:21,            // the speed each stage starts at: a white outline of wind
+  at2:38,            // stronger wind
+  at3:60,            // fire starts to form
+  at4:79,            // a huge aura of fire; smashing through a building explodes
  },
  dash:{
-  charges:3,
-  recharge:2.5,      // seconds per charge, one at a time
+  charges:2,
+  recharge:3,        // seconds per charge, one at a time
   speed:22,          // on the ground
   time:.25,          //   for this long
   boost:14,          // in flight: speed added at once...
@@ -40,16 +41,34 @@ const TUNE={
   lunge:58,          // in flight: extra speed during the dash itself, fading out over `time`
  },
  dig:{               // flying fast and low ploughs a trench; everything grows from from to top speed
-  from:.4,           // share of top speed where it starts
+  from:.4,           // share of full (stage 4) speed where it starts
   reach:7,           // how close to the ground you must be, at top speed
   width:5,           // half-width of the trench at top speed
   depth:2.8,         //   and its depth
  },
- impact:{            // flying into things, per speed stage. radius: hole; slow: part of your speed lost per wall
-  s1:{radius:1.9,dmg:30,slow:.16},
-  s2:{radius:2.6,dmg:90,slow:.1},
-  s3:{radius:3.4,dmg:220,slow:.06},
-  s4:{radius:4.4,dmg:500,slow:.04},
+ cost:{              // speed is spent on every hit: the share of it lost (flight upgrades shrink these)
+  wall:.25,          // each bite out of a building (about every 8 m at top speed)
+  soldier:.07,       // also snipers
+  tank:.45,          // the heavy soldier
+  armor:.6,          // the tank vehicle
+  jet:.35,
+  boss:.6,           // the Warden and the Rival
+  car:.1,
+ },
+ aa:{                // how enemies deal with a hero flying fast
+  from:18,           // speed above which they treat you as a flyer
+  bullet:34,         // rifle bullet speed...
+  chase:.8,          //   ...plus this share of your speed
+  lead:1,            // 1 = aim exactly where you will be if you keep going straight, 0 = where you are
+  rifle:4,           // bullet damage to a flyer
+  lock:.65,          // snipers charge this much slower at stage 2 and up
+  missile:1.15,      // missiles fly at least this many times your speed
+ },
+ impact:{            // flying into things, per speed stage. radius: hole
+  s1:{radius:1.9,dmg:30},
+  s2:{radius:2.6,dmg:90},
+  s3:{radius:3.4,dmg:220},
+  s4:{radius:4.4,dmg:500},
   killStage:3,       // below this stage, flying into soldiers and tanks only shoves them
   shove:.55,         //   at this share of your speed
   blastRadius:7,     // the stage 4 explosion

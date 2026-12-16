@@ -31,7 +31,7 @@ const _nA=new V3();
 function updPlayer(dt){
  if(P.intro){updIntro(dt);return}
  let up=P.pos.clone().normalize();
- {const alt=P.pos.length()-R;if(alt>190)P.wasSpace=true;const diving=P.wasSpace&&P.fly&&P.spdK>=.7&&P.dashDir.dot(up)<-.45&&alt<230;
+ {const alt=P.pos.length()-R;if(alt>190)P.wasSpace=true;const diving=P.wasSpace&&P.fly&&P.vel.length()>=60&&P.dashDir.dot(up)<-.45&&alt<230;
   P.heat=clamp((P.heat||0)+(diving?dt*.7:-dt*1.6),0,1);  const glow=P.heat*airAt(P.pos);fireAt(FIRE,P.pos.clone().addScaledVector(up,SZ),P.vel,glow);if(glow>.1){heatTrail(P.pos.clone().addScaledVector(up,SZ),P.vel,glow,1.2);if(Math.random()<.1)sfx('rumble',null,.4*P.heat)}if(!P.fly&&P.grounded)P.wasSpace=false}P.fwd.addScaledVector(up,-P.fwd.dot(up)).normalize();
  if(gs.yaw){P.fwd.applyAxisAngle(up,-gs.yaw);gs.yaw=0}
  const right=new V3().crossVectors(P.fwd,up).normalize(),wish=new V3();
