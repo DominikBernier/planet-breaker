@@ -1,5 +1,5 @@
 import {ac} from '../audio/sound.js';
-import {GOAL,ITEMS} from '../core/constants.js';
+import {GOAL,ITEMS,SZ} from '../core/constants.js';
 import {camera,renderer} from '../core/renderer.js';
 import {P,gs,items,stats} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
@@ -45,7 +45,7 @@ function hud(){{const jw=$('jetw');const show=(gs.JETW||gs.MISW)&&gs.state==='pl
  {const ac=$('abcd');if(ac){const f=(k,n,l)=>`<span class="ab${ABCD[k]>0?' cd':''}"><b>${n}</b>${ABCD[k]>0?ABCD[k].toFixed(1)+'s':l}</span>`;const h=f('ball','Q','Ball')+f('beam','E','Beam')+f('laser','R','Laser')+`<span class="ab${P.ccd>0?' cd':''}"><b>Hold LMB</b>${P.ccd>0?P.ccd.toFixed(1)+'s':'Smash'}</span>`;if(ac._h!==h){ac._h=h;ac.innerHTML=h}}}{const tg=$('target');tg.style.display=SNIPED>0&&gs.state==='play'?'block':'none';if(SNIPED>0)tg.style.opacity=.55+.45*Math.sin(gs.T*(SNIPED>.78?40:12))}{const pe=$('prompt');const show=gs.boss&&!gs.boss.dead&&gs.boss.st==='dazed'&&!gs.HOLD&&gs.state==='play';pe.style.display=show?'block':'none';if(show)pe.textContent=TOUCH?'Rival dazed! Tap GRAB to grab him · Dash + charged punch to launch him':'Rival dazed! RIGHT CLICK to grab him · SHIFT + charged punch to launch him'}
  $('hpb').style.width=P.hp/P.max*100+'%';dashPips();$('hpt').textContent=`${Math.ceil(P.hp)} / ${P.max}`;
  let rad=curRad(),pp=punchPoint(rad),hot=false,ch=P.charge>0,cy=false;
- if(gs.grab&&gs.grab.p){rad=gs.grab.k==="tank"||gs.grab.k==="car"?2.2:grabRad();pp=gs.grab.p.clone();cy=true}else if(gs.HOLD){rad=.9;pp=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.35).addScaledVector(camDir(),8);cy=true}else hot=gs.state==='play'&&inRange(pp,rad);
+ if(gs.grab&&gs.grab.p){rad=gs.grab.k==="tank"||gs.grab.k==="car"?2.2:grabRad();pp=gs.grab.p.clone();cy=true}else if(gs.HOLD){rad=.9;pp=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.35*SZ).addScaledVector(camDir(),8);cy=true}else hot=gs.state==='play'&&inRange(pp,rad);
  ret.position.copy(pp);retDisc.position.copy(pp);ret.quaternion.copy(camera.quaternion);retDisc.quaternion.copy(camera.quaternion);
  ret.scale.setScalar(rad);retDisc.scale.setScalar(rad);ret.material.color.set(cy?0x7ff5e9:ch?0xff5c3a:hot?0xffb36b:0xffffff);ret.material.opacity=cy||ch?.9:hot?.8:.28;retDisc.material.opacity=cy?.08+.15*P.gcharge:ch?.1+.15*P.charge:hot?.16:.05;retDisc.material.color.set(cy?0x7ff5e9:0xffb36b);
  ret.visible=retDisc.visible=false;

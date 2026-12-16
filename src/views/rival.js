@@ -1,4 +1,4 @@
-import {SPH,fxMat,mat} from '../core/constants.js';
+import {SPH,fxMat,mat,SZ} from '../core/constants.js';
 import {GRAD} from '../core/renderer.js';
 import {gs} from '../core/state.js';
 import {damp} from '../core/util.js';
@@ -35,7 +35,7 @@ function makeRivalModel(){const root=new THREE.Group(),M={armor:mat(0x4b4160),pl
  part(FBOX,capeM,1.0,.9,.05,0,-.42,0,pivot);const low=new THREE.Group();low.position.y=-.86;pivot.add(low);part(FBOX,capeM,1.12,.9,.05,0,-.43,0,low);part(FWEDGE,capeM,.5,.3,.05,0,-.98,0,low,Math.PI,0,0);
  part(FCYL6,M.plate,.5,.12,.2,0,.0,-.05,pivot,0,0,Math.PI/2);pivot.visible=false;
  inkHulls(root,0x140818,1.1);
- root.scale.setScalar(1.95);return Object.assign({root,hips,torso,head,legs,arms,cape:pivot,capeLow:low,core,coreG,M,armorM:M.armor,A:{},humanoid:true,
+ root.scale.setScalar(1.95*SZ);return Object.assign({root,hips,torso,head,legs,arms,cape:pivot,capeLow:low,core,coreG,M,armorM:M.armor,A:{},humanoid:true,
   sockets:{head,chest:torso,fistR:arms[1].fist,muzzles:[]}},RIVAL)}
 // what gameplay may call on the Rival view (see src/views/index.js for the contract)
 const RIVAL={

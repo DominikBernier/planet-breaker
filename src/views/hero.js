@@ -1,5 +1,5 @@
 import {sfx} from '../audio/sound.js';
-import {DISC,RINGG,SPH,fxMat,mat} from '../core/constants.js';
+import {DISC,RINGG,SPH,fxMat,mat,SZ} from '../core/constants.js';
 import {TOON,scene} from '../core/renderer.js';
 import {P,gs,items} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
@@ -122,7 +122,7 @@ function animHero(dt){
  H.torso.rotation.x=J('tx',t.tx,gs.grab?20:10,dt);H.torso.rotation.y=J('ty',t.ty,punching?(cb===3?22:30):10,dt);H.hips.position.y=J('hy',t.hy,14,dt);
  const hxv=J('hx',t.hx||0,P.dashT>0?14:6,dt);H.hips.rotation.x=!P.fly&&P.flipT<.42?-Math.PI*2*(P.flipT/.42):hxv;
  H.arms.forEach((a,i)=>a.fist.scale.setScalar(i===1&&P.charge>0?.22+.16*P.charge:i===P.side&&pt>.03&&pt<(cb===3?.32:.18)?(P.heavyT<.3&&P.heavyT>=0?.42:cb===3?.36:.3):.2));
- P.land=Math.max(0,P.land-dt);const sq=P.land>0?Math.sin(P.land/.2*Math.PI)*.18:0;H.root.scale.set(1+sq*.5,1-sq,1+sq*.5)}
+ P.land=Math.max(0,P.land-dt);const sq=P.land>0?Math.sin(P.land/.2*Math.PI)*.18:0;H.root.scale.set(1+sq*.5,1-sq,1+sq*.5).multiplyScalar(SZ)}
 
 // ---------- cape: verlet cloth pinned to the shoulders
 const CW=5,CHn=8,CN=CW*CHn,cp=[],co=[],crest=[];
@@ -143,7 +143,7 @@ function updCape(dt){
  for(let c=0;c<CW;c++){cp[c].copy(crest[c]).applyMatrix4(M);co[c].copy(cp[c])}
  _inv.copy(M).invert();
  for(let it=0;it<4;it++){
-  for(let r=0;r<CHn;r++)for(let c=0;c<CW;c++){const a=r*CW+c;if(c<CW-1&&r>0)sat(a,a+1,.68/(CW-1)*(1+r*.07),false);if(r<CHn-1)sat(a,a+CW,.2,r===0)}
+  for(let r=0;r<CHn;r++)for(let c=0;c<CW;c++){const a=r*CW+c;if(c<CW-1&&r>0)sat(a,a+1,.68*SZ/(CW-1)*(1+r*.07),false);if(r<CHn-1)sat(a,a+CW,.2*SZ,r===0)}
   for(let i=CW;i<CN;i++){_v.copy(cp[i]).applyMatrix4(_inv);if(_v.z<.28&&_v.y>-1.1&&_v.y<1.2&&Math.abs(_v.x)<.7){_v.z=.28;cp[i].copy(_v.applyMatrix4(M))}}}
  for(let i=0;i<CN;i++){const gq=GR(cp[i])+.04;if(cp[i].length()<gq)cp[i].setLength(gq);capePos[i*3]=cp[i].x;capePos[i*3+1]=cp[i].y;capePos[i*3+2]=cp[i].z}
  capeGeo.attributes.position.needsUpdate=true;capeGeo.computeVertexNormals()}
@@ -162,7 +162,7 @@ ret.renderOrder=retDisc.renderOrder=10;scene.add(ret,retDisc);
 const runSpeed=()=>TUNE.move.run*(1+.15*items.boots),punchRad=()=>TUNE.punch.radius*(1+.15*items.knuckles)+1.3*items.core,punchDmg=()=>TUNE.punch.dmg*(1+.25*items.knuckles);
 const curRad=()=>punchRad()*(1+.9*P.charge);
 function camDir(){const up=P.pos.clone().normalize(),r=new V3().crossVectors(P.fwd,up).normalize();return P.fwd.clone().applyAxisAngle(r,gs.pitch)}
-const punchPoint=rad=>P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.35).addScaledVector(camDir(),1.3+rad*.6);
+const punchPoint=rad=>P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.35*SZ).addScaledVector(camDir(),1.3+rad*.6);
 function inRange(pp,rad){for(const b of gs.buildings)if(b.mid.distanceToSquared(pp)<(b.br+rad)**2&&carve(b,pp,rad,0,null,true))return true;
  for(const e of gs.enemies)if(!e.ko&&capDist(e,pp)<rad)return true;
  for(const c of gs.cars)if(!c.dead&&c.pos.distanceTo(pp)<rad+1.4)return true;return false}
@@ -175,7 +175,7 @@ gCol.material.side=gRing.material.side=THREE.DoubleSide;for(const m of[fAura,fCo
 let auraT=0,fMax=false,gMax=false;const _fp=new V3();
 function updAuras(dt){auraT+=dt;const up=P.pos.clone().normalize(),c=P.charge;
  if(c>0&&gs.state==='play'){const fp=hero.arms[1].fist.getWorldPosition(_fp),pul=c>=1?1+.22*Math.sin(auraT*38):1+.05*Math.sin(auraT*24);
-  fAura.visible=fCore.visible=true;fAura.position.copy(fp);fCore.position.copy(fp);fAura.scale.setScalar((.28+.62*c)*pul);fCore.scale.setScalar((.13+.22*c)*pul);
+  fAura.visible=fCore.visible=true;fAura.position.copy(fp);fCore.position.copy(fp);fAura.scale.setScalar((.28+.62*c)*pul*SZ);fCore.scale.setScalar((.13+.22*c)*pul*SZ);
   fAura.material.opacity=(.22+.4*c)*(c>=1?1:.9);fCore.material.opacity=.45+.45*c;fAura.material.color.setHSL(.09-.06*c,1,.55+.2*c+(c>=1?.1*Math.sin(auraT*38):0));
   // energy streaming into the fist, faster and denser as it fills
   for(let i=0;i<1+c*3;i++)if(Math.random()<.6){const q=fp.clone().add(rndDir().multiplyScalar(rnd(.9,1.6)));sparkV(q,fp.clone().sub(q).multiplyScalar(rnd(4,7)),pick([0xfff1a8,0xffb36b,0xffffff]),.18)}
@@ -184,7 +184,7 @@ function updAuras(dt){auraT+=dt;const up=P.pos.clone().normalize(),c=P.charge;
  else{fAura.visible=fCore.visible=false;fMax=false}
  const g=P.gcharge;
  if(gs.grab&&gs.state==='play'){const full=g>=1,pul=full?1+.12*Math.sin(auraT*30):1;
-  gCol.visible=gRing.visible=true;gCol.position.copy(P.pos).addScaledVector(up,1.5*(.35+.65*g));orient(gCol,up,P.fwd);gCol.scale.set((1+.45*g)*pul,3*(.35+.65*g),(1+.45*g)*pul);
+  gCol.visible=gRing.visible=true;gCol.position.copy(P.pos).addScaledVector(up,1.5*SZ*(.35+.65*g));orient(gCol,up,P.fwd);gCol.scale.set((1+.45*g)*pul*SZ,3*SZ*(.35+.65*g),(1+.45*g)*pul*SZ);
   gCol.material.opacity=(.06+.2*g)*(full?1.3:1);gRing.position.copy(P.pos).addScaledVector(up,.1);gRing.quaternion.setFromUnitVectors(ZAX,up);gRing.scale.setScalar((1.1+1.9*g)*pul);gRing.material.opacity=.18+.45*g;
   const col=full?0xffd166:0x7ff5e9;gCol.material.color.set(col);gRing.material.color.set(col);
   // motes rising off the ground around him, more as the strain builds
@@ -195,9 +195,9 @@ function updAuras(dt){auraT+=dt;const up=P.pos.clone().normalize(),c=P.charge;
 // held objects from hero.root in the same step), and adds the ragdoll pose while knocked down
 function placeHero(dt){const up=P.pos.clone().normalize();hero.root.position.copy(P.pos);orient(hero.root,up,P.face);if(P.rag)ragPose(up,dt);
  // leaning into a turn, pivoting at the waist rather than the feet
- else if(Math.abs(P.bank)>.01){hero.root.rotateZ(P.bank);hero.root.position.addScaledVector(up,1.1).addScaledVector(_rgY.set(0,1,0).applyQuaternion(hero.root.quaternion),-1.1)}}
-function ragPose(up,dt){if(P.ragSkid){orient(hero.root,up,P.ragDir.clone().addScaledVector(up,-P.ragDir.dot(up)).normalize());P.ragA=damp(P.ragA,-1.45,10,dt);hero.root.rotateX(P.ragA+Math.sin(gs.T*25)*.04);hero.root.position.addScaledVector(up,.32);return}
- hero.root.quaternion.multiply(_qr.setFromAxisAngle(P.ragAx,P.ragA));const c=_rgY.set(0,1,0).applyQuaternion(hero.root.quaternion);hero.root.position.addScaledVector(up,1).addScaledVector(c,-1)}
+ else if(Math.abs(P.bank)>.01){hero.root.rotateZ(P.bank);hero.root.position.addScaledVector(up,1.1*SZ).addScaledVector(_rgY.set(0,1,0).applyQuaternion(hero.root.quaternion),-1.1*SZ)}}
+function ragPose(up,dt){if(P.ragSkid){orient(hero.root,up,P.ragDir.clone().addScaledVector(up,-P.ragDir.dot(up)).normalize());P.ragA=damp(P.ragA,-1.45,10,dt);hero.root.rotateX(P.ragA+Math.sin(gs.T*25)*.04);hero.root.position.addScaledVector(up,.32*SZ);return}
+ hero.root.quaternion.multiply(_qr.setFromAxisAngle(P.ragAx,P.ragA));const c=_rgY.set(0,1,0).applyQuaternion(hero.root.quaternion);hero.root.position.addScaledVector(up,SZ).addScaledVector(c,-SZ)}
 // the glow on the fist while the cooldown is ready
 function fistGlow(on){FISTG.visible=on;if(on)FISTG.material.opacity=.38+.18*Math.sin(gs.T*5)}
 export {HIP,animHero,camDir,co,cp,curRad,fistGlow,hero,inRange,placeHero,punchDmg,punchPoint,punchRad,ret,retDisc,runSpeed,sparkV,spawnGhost,updAuras,updCape,updGhosts};

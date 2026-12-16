@@ -1,3 +1,4 @@
+import {SZ} from '../core/constants.js';
 import {sfx} from '../audio/sound.js';
 import {P,gs} from '../core/state.js';
 import {Q4,V3,pick,rnd,rndDir} from '../core/util.js';
@@ -20,14 +21,14 @@ function ragdoll(v){if(P.ab){const A=P.ab;if(A.t/1.7>=1){const pu=P.pos.clone().
   const dd=d.applyAxisAngle(pu,ang).addScaledVector(pu,rnd(.05,.25)).normalize();abRelease(A.kind,dd);toast('Deflected!','')}else abCancel()}if(gs.HOLD&&gs.HOLD.kind!=='rival')dropHeld();if(gs.grab)cancelGrab();gs.lmb=false;P.charge=0;P.hold=0;
  P.vel.copy(v);P.rag=1;P.knockT=0;P.fly=false;P.dashT=0;P.mom=false;P.ragA=0;P.ragSkid=false;P.ragD=0;P.ragT=0;P.ragFree=9;
  P.ragAx.set(rnd(-1,1),rnd(-.25,.25),rnd(-1,1)).normalize();if(P.ragAx.lengthSq()<.1)P.ragAx.set(1,0,0);
- const c=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2);impactFrame(c,1);gs.hitstop=Math.max(gs.hitstop,.09);gs.shake=Math.max(gs.shake,.8);starFlash(c,9,0xffffff,.22);sfx('heavy',null,.9)}
+ const c=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2*SZ);impactFrame(c,1);gs.hitstop=Math.max(gs.hitstop,.09);gs.shake=Math.max(gs.shake,.8);starFlash(c,9,0xffffff,.22);sfx('heavy',null,.9)}
 function updRag(dt){P.ragT+=dt;P.ragFree+=dt;const up=P.pos.clone().normalize(),vr=P.vel.dot(up),tan=Math.sqrt(Math.max(0,P.vel.lengthSq()-vr*vr));
  if(!P.ragSkid)P.ragA+=dt*(7+P.vel.length()*.09);if(!P.grounded)P.vel.addScaledVector(up,-42*dt);
  if(P.ragSkid&&P.pos.length()<GR(P.pos)+1.6)ragDrag(up,dt);
  // control comes back once you have slowed down enough
  if(gs.state!=='dying'&&((P.vel.length()<11&&(P.grounded||P.ragSkid||P.ragT>.5))||P.ragT>7)){P.rag=0;P.ragSkid=false;P.land=.3;P.vel.multiplyScalar(.3);
   fxRing(P.pos.clone().addScaledVector(up,.1),up,2.5,0xffffff,.3,.4);dust(P.pos.clone(),2,2)}}
-function ragSmash(up,dt){const sp=P.vel.length();if(sp<1)return;const d=P.vel.clone().divideScalar(sp),c=P.pos.clone().addScaledVector(up,P.ragSkid?.6:1.1).addScaledVector(d,.9);
+function ragSmash(up,dt){const sp=P.vel.length();if(sp<1)return;const d=P.vel.clone().divideScalar(sp),c=P.pos.clone().addScaledVector(up,(P.ragSkid?.6:1.1)*SZ).addScaledVector(d,.9);
  const n=carveAll(c,2.7,.7,d,1.5)+carvePieces(c,2.9,2);knockProps(c,5.5,22,d);
  for(const k of gs.cars)if(!k.dead&&!k.fly&&!k.held&&k.pos.distanceTo(c)<3.5)launchCar(k,d);
  if(n){P.vel.multiplyScalar(Math.exp(-1.6*dt));

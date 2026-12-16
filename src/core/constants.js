@@ -3,6 +3,9 @@ import {gs} from './state.js';
 import {V3} from './util.js';
 import {THREE} from '../lib/three.js';
 // ---------- constants, geometry, materials
+// SZ: size of the hero and of everyone on foot against the world (1 = 2.5 m tall hero). Model scale, body offsets,
+// collision and camera distance all follow it; speeds are tuned to match in core/tuning.js
+const SZ=.7;
 const R=150,S=1,G=30,SINK=.3,RW=7,GOAL=10,FLOOR=5;gs.NB=3;gs.BP=40;gs.HC=gs.NB*gs.BP/2;
 const FAC=[0xd9739a,0x8c7ad8,0x45ab9b,0xe0a35a,0x5a8fd6,0xc95b72,0x78b85e,0xdc8556,0xa98ad6,0x4fb6c0];
 const CARC=[0xd64545,0x3d7bd9,0xf2c14e,0xeeeeee,0x2b2b2b,0x4caf7a,0xff8a3c];
@@ -54,4 +57,4 @@ const ITEMS=[
  {k:'core',name:'Seismic core',desc:'Much bigger punch area',col:0xff8f3f},
  {k:'leech',name:'Leech gland',desc:'Heal 3 HP on hit',col:0x7cf29a},
  {k:'hide',name:'Titan hide',desc:'+25 max HP',col:0xc49bff}];
-export {BEAM,BOXG,CARC,CELLG,CONE,COREM,CRK,CYL,DISC,FAC,FLOOR,G,GOAL,ICO,ITEMS,ORBG,R,RINGG,RW,S,SHARD,SHELL,SINK,SPH,TRACER,WHEEL,addCracks,cmat,fxMat,mat};
+export {SZ,BEAM,BOXG,CARC,CELLG,CONE,COREM,CRK,CYL,DISC,FAC,FLOOR,G,GOAL,ICO,ITEMS,ORBG,R,RINGG,RW,S,SHARD,SHELL,SINK,SPH,TRACER,WHEEL,addCracks,cmat,fxMat,mat};

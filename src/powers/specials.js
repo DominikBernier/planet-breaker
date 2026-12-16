@@ -1,3 +1,4 @@
+import {SZ} from '../core/constants.js';
 import {AC,AU,sfx} from '../audio/sound.js';
 import {camera} from '../core/renderer.js';
 import {P,gs} from '../core/state.js';
@@ -26,8 +27,8 @@ function abStart(kind){if(gs.state!=='play'||P.ab||gs.PB||LZ||P.rag||P.intro||gs
  const pal=kind==='ball'?PBALL:PBEAM,o=makeChargeOrb(pal,kind);
  P.ab={kind,t:0,o,pal,pos:new V3(),sz:1};sfx('charged',null,.6)}
 function abPoint(kind){const up=P.pos.clone().normalize(),f=camDir(),r=new V3().crossVectors(P.fwd,up).normalize(),q=Math.min(1,P.ab?P.ab.t/TUNE.specials.chargeTime:1);
- if(kind==='ball')return P.pos.clone().addScaledVector(up,1.5).addScaledVector(f,1.2+(.25+1.5*q)*.9);
- return P.pos.clone().addScaledVector(up,1.15).addScaledVector(r,.75).addScaledVector(P.fwd,-.35)}
+ if(kind==='ball')return P.pos.clone().addScaledVector(up,1.5*SZ).addScaledVector(f,1.2*SZ+(.25+1.5*q)*.9);
+ return P.pos.clone().addScaledVector(up,1.15*SZ).addScaledVector(r,.75*SZ).addScaledVector(P.fwd,-.35*SZ)}
 function updAb(dt){ABCD.ball=Math.max(0,ABCD.ball-dt);ABCD.beam=Math.max(0,ABCD.beam-dt);ABCD.laser=Math.max(0,ABCD.laser-dt);updLaser(dt);const A=P.ab;if(A){A.t+=dt;const q=Math.min(1,A.t/TUNE.specials.chargeTime),p=abPoint(A.kind);A.pos.copy(p);placeFx(A.o,A.pos);
   const sz=A.kind==='ball'?(.25+1.5*q):(.2+.9*q);A.sz=sz*(1+.08*Math.sin(gs.T*34));scaleFx(A.o,A.sz);spinRing(A.o,dt*(2+6*q));
   if(Math.random()<.55)converge(p,1+Math.round(q*2),7,20,A.pal.sp,.08+q*.05);for(let i=0;i<(Math.random()<.5?1:0)+q*1.5;i++){const src=p.clone().add(rndDir().multiplyScalar(rnd(5,12)));sparkV(src,p.clone().sub(src).multiplyScalar(rnd(1.8,2.4)),pick(A.pal.sp),.4)}
@@ -39,7 +40,7 @@ function updAb(dt){ABCD.ball=Math.max(0,ABCD.ball-dt);ABCD.beam=Math.max(0,ABCD.
 let LZ=null,LZA=null;
 function laserStart(){if(gs.state!=='play'||LZ||P.ab||gs.PB||P.rag||P.intro||gs.grab||gs.HOLD)return;if(ABCD.laser>0){sfx('whiff');toast('Laser recharging',ABCD.laser.toFixed(1)+'s');return}
  ABCD.laser=TUNE.specials.laserCooldown;
- LZ={t:0,fx:makeLaserFx(),gT:0,sT:0,last:null};sfx('charged',null,.5);starFlash(P.pos.clone().addScaledVector(P.pos.clone().normalize(),2),3,0xff8a9a,.15)}
+ LZ={t:0,fx:makeLaserFx(),gT:0,sT:0,last:null};sfx('charged',null,.5);starFlash(P.pos.clone().addScaledVector(P.pos.clone().normalize(),2*SZ),3,0xff8a9a,.15)}
 function laserEnd(){if(!LZ)return;removeLaserFx(LZ.fx);LZ=null;if(LZA&&AC)LZA.g.gain.setTargetAtTime(0,AC.currentTime,.05)}
 function laserHum(v,cut){const a=AC;if(!a||!AU)return;try{if(!LZA){const g=a.createGain();g.gain.value=0;const o1=a.createOscillator(),o2=a.createOscillator();o1.type='sawtooth';o2.type='sawtooth';o1.frequency.value=196;o2.frequency.value=199.5;
   const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=6;bp.frequency.value=1200;const nz=a.createBufferSource();nz.buffer=AU.white;nz.loop=true;const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=3500;const ng=a.createGain();ng.gain.value=0;
@@ -77,7 +78,7 @@ function abRelease(kind,dirO){const A=P.ab;if(!A||A.kind!==kind)return;P.ab=null
  if(kind==='ball'){const g=launchChargeOrb(A.o,p);
   gs.projs.push({pos:p.clone(),m:g,v:f.clone().multiplyScalar(TUNE.specials.ballSpeed),life:4,kind:'pe',ks,sz:A.sz,t:0});sfx('whoosh',p);sfx('heavy',p,.4);fxRing(p,f,2.2*A.sz,0xffe6a8,.3,.8);gs.shake=Math.max(gs.shake,.3)}
  else{const fx=makeBeamFx(HEROBEAM);
-  const up=P.pos.clone().normalize(),hand=P.pos.clone().addScaledVector(up,1.55).addScaledVector(new V3().crossVectors(P.fwd,up).normalize(),.45).addScaledVector(f,1.2);
+  const up=P.pos.clone().normalize(),hand=P.pos.clone().addScaledVector(up,1.55*SZ).addScaledVector(new V3().crossVectors(P.fwd,up).normalize(),.45*SZ).addScaledVector(f,1.2*SZ);
   gs.PB={orig:hand,dir:f.clone(),len:0,fx,fade:-1,icd:0,ks,w:ks};sfx('heavy',hand);sfx('whoosh',hand);fxRing(hand,f,4*ks,0xb6ffd8,.35,.8);starFlash(hand,6,0xb6ffd8,.25);gs.shake=Math.max(gs.shake,.4)}}
 function updPBeam(dt){const b=gs.PB;
  if(b.fade>=0){b.fade+=dt;const o=Math.max(0,1-b.fade/.4);beamFadeView(b.fx,o);if(b.fade>.4){removeBeamFx(b.fx);gs.PB=null}return}

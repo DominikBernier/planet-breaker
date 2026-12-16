@@ -1,5 +1,5 @@
 import {sfx} from '../audio/sound.js';
-import {ITEMS} from '../core/constants.js';
+import {ITEMS,SZ} from '../core/constants.js';
 import {P,gs} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
 import {$,TOUCH,V3,basis,clamp,damp,perp,pick,rnd,rndDir} from '../core/util.js';
@@ -22,9 +22,9 @@ import {GR} from '../world/terrain.js';
 import {crater} from '../world/water.js';
 // ---------- the Rival: a superpowered being like you. Rams through the city, hurls energy balls, can be grabbed and smashed through buildings
 const RIVAL_HP=2600;
-function rivalWindup(e,up){e.st='windup';e.t=0;e.ramDir=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2).addScaledVector(P.vel,.25).sub(e.pos).normalize();sfx('charged',e.pos)}
+function rivalWindup(e,up){e.st='windup';e.t=0;e.ramDir=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2*SZ).addScaledVector(P.vel,.25).sub(e.pos).normalize();sfx('charged',e.pos)}
 function updRival(e,dt){
- const m=e.m,s=e.d.s,up=e.pos.clone().normalize(),pu=P.pos.clone().normalize(),chest=P.pos.clone().addScaledVector(pu,1.2),to=chest.clone().sub(e.pos),dist=to.length();
+ const m=e.m,s=e.d.s,up=e.pos.clone().normalize(),pu=P.pos.clone().normalize(),chest=P.pos.clone().addScaledVector(pu,1.2*SZ),to=chest.clone().sub(e.pos),dist=to.length();
  e.t+=dt;if(e.dz===undefined)e.dz=0;{const th=[.75,.5,.25];let hit=false;while(e.dz<3&&e.hp/e.max<th[e.dz]){e.dz++;hit=true}if(hit&&e.st!=='dazed')startDaze(e)}
  e.flash-=dt;if(e.st!=='pcharge'&&e.st!=='pdash')m.glow(e.flash>0?.7:e.st==='windup'?.5+.4*Math.sin(gs.T*40):0,e.flash>0?.7:0,e.flash>0?.7:e.st==='windup'?.1:0);
  let face=to.clone().addScaledVector(up,-to.dot(up));
@@ -127,7 +127,7 @@ function updNovas(dt){
   nv.cd-=dt;if(nv.cd<=0&&r>nv.lastR+.8&&nv.t<1.3){nv.cd=.05;carveAll(nv.p,r*.8,.25,null,1.8);carvePieces(nv.p,r*.8,10);knockProps(nv.p,r*1.15,26);nv.lastR=r;
    for(const e of gs.enemies)if(!nv.hitE.has(e)&&!e.ko&&!e.held&&!e.thrown&&(e.type!=='rival'||nv.own)&&capDist(e,nv.p)<r){nv.hitE.add(e);const ad=e.pos.clone().sub(nv.p);if(ad.lengthSq()<.01)ad.copy(rndDir());ad.normalize();if(nv.own){if(e.type==='rival'){e.hp-=Math.round(260*nv.ks);e.flash=.2;if(e.hp<=0)bossDie(e);else if(e.st==='dazed')ragdollEnemy(e,ad,e.pos.clone());else rivalKnock(e,ad,e.pos.clone(),1.5,true)}else{ragdollEnemy(e,ad,e.pos.clone(),true);if(e.rg)e.rg.shock=1}}else damageEnemy(e,e.type==='rival'?Math.round(260*nv.ks):200,ad)}
    for(const c of gs.cars)if(!c.dead&&!c.fly&&c.pos.distanceTo(nv.p)<r)explodeCar(c);
-   const hd=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2);if(!nv.own&&!nv.hitP&&hd.distanceTo(nv.p)<r+1){nv.hitP=true;hurt(Math.round(18+20*(1-k)));const pu=P.pos.clone().normalize(),aw=hd.clone().sub(nv.p);aw.addScaledVector(pu,-aw.dot(pu));if(aw.lengthSq()<.01)aw.copy(P.fwd);ragdoll(aw.normalize().multiplyScalar(88).addScaledVector(pu,26))}
+   const hd=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2*SZ);if(!nv.own&&!nv.hitP&&hd.distanceTo(nv.p)<r+1){nv.hitP=true;hurt(Math.round(18+20*(1-k)));const pu=P.pos.clone().normalize(),aw=hd.clone().sub(nv.p);aw.addScaledVector(pu,-aw.dot(pu));if(aw.lengthSq()<.01)aw.copy(P.fwd);ragdoll(aw.normalize().multiplyScalar(88).addScaledVector(pu,26))}
    if(Math.random()<.7)sparks(nv.p.clone().add(rndDir().multiplyScalar(r)),6,14,nv.sp||[0xff4fd0,0xffffff])}
   if(nv.t<1.25)rumble((.35*(1-k)+.15)*Math.min(1,nv.ks*1.3));
   if(nv.t>1.8){removeModel(nv.g);nv.gone=true}}
@@ -136,18 +136,18 @@ function updNovas(dt){
 function bossDie(e){e.dead=true;removeModel(e.m.root);pfxOff(e);if(e.ball)removeModel(e.ball);if(e.orbB)removeModel(e.orbB);if(e.beam)removeBeamFx(e.beam.fx);const up=e.pos.clone().normalize(),c=e.pos.clone().addScaledVector(up,4);
  burst(c,0x564861,40,1.1,16);sparks(c,80,30);starFlash(c,24,0xffc48a,.4);impactFrame(c,1);dust(c,8,6,0x4a4440);sfx('boom');burst(c,0xff8a3c,20,.8,14);fxSphere(c,10,0xff8a3c,.6,.7);gs.shake=.8;gs.boss=null;gs.bossDone=true;
  $('bossbar').style.display='none';grant(pick(ITEMS));gs.clearT=2.5;updateObj()}
-function eballExplode(p){const up=p.clone().normalize(),hd=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2),d=hd.distanceTo(p);
+function eballExplode(p){const up=p.clone().normalize(),hd=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2*SZ),d=hd.distanceTo(p);
  carveAll(p,7,.5,null,1.4);knockProps(p,14,22);damageArea(p,8,120);
  sparks(p,90,22,[0xff4fd0,0xffffff,0xc59bff]);starFlash(p,16,0xff9be8,.3);fxSphere(p,9,0xff4fd0,.45,.6);fxRing(p,up,14,0xff9be8,.5,.6);dust(p,6,6,0x8a6aa0);
  impactFrame(p,d<60?1:0);gs.shake=Math.max(gs.shake,clamp(1-d/90,0,1)*.7);sfx('heavy',p);sfx('boom',p);
  if(d<11){hurt(Math.round(30*(1-d/11))+8);knockPlayer(hd.clone().sub(p).normalize().multiplyScalar(44).addScaledVector(P.pos.clone().normalize(),16),.6)}}
 // the Rival's beam: cupped hands, cyan charge, then a ray with a comet head that bores through buildings and detonates on you or the ground
-function beamFire(e,up,s){const fd1=P.pos.clone().sub(e.pos);fd1.addScaledVector(up,-fd1.dot(up)).normalize();const hands=e.pos.clone().addScaledVector(up,1.75*s).addScaledVector(new V3().crossVectors(fd1,up).normalize(),.55*s).addScaledVector(fd1,1.5*s),aim=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2).addScaledVector(P.vel,.2),dir=aim.sub(hands).normalize();
+function beamFire(e,up,s){const fd1=P.pos.clone().sub(e.pos);fd1.addScaledVector(up,-fd1.dot(up)).normalize();const hands=e.pos.clone().addScaledVector(up,1.75*s).addScaledVector(new V3().crossVectors(fd1,up).normalize(),.55*s).addScaledVector(fd1,1.5*s),aim=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2*SZ).addScaledVector(P.vel,.2),dir=aim.sub(hands).normalize();
  const fx=makeBeamFx(RIVALBEAM);e.beam={orig:hands,dir,len:0,fx,fade:-1,icd:0};e.st='beam';e.t=0;if(e.orbB){removeModel(e.orbB);e.orbB=null}
  gs.shake=Math.max(gs.shake,.5);sfx('heavy',hands);sfx('whoosh',hands);fxRing(hands,dir,7,0x9ff4ff,.35,.8);starFlash(hands,10,0x9ff4ff,.25)}
 function updBeam(e,dt){const b=e.beam;if(!b)return;
  if(b.fade>=0){b.fade+=dt;const o=Math.max(0,1-b.fade/.4);beamFadeView(b.fx,o);if(b.fade>.4){removeBeamFx(b.fx);e.beam=null}return}
- const chest=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2);b.dir.lerp(chest.clone().sub(b.orig).normalize(),1-Math.exp(-.7*dt)).normalize();
+ const chest=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.2*SZ);b.dir.lerp(chest.clone().sub(b.orig).normalize(),1-Math.exp(-.7*dt)).normalize();
  const step=95*dt;let hit=null;
  for(let k=0;k<4&&!hit;k++){b.len+=step/4;const tip=b.orig.clone().addScaledVector(b.dir,b.len);
   if(tip.distanceTo(chest)<4)hit=tip;else if(tip.length()<GR(tip)+1.2)hit=tip;else if(b.len>170)hit=tip;

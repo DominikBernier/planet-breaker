@@ -7,23 +7,23 @@
 // Not here yet: the Rival's attacks (src/enemies/rival.js), gravity G (core/constants.js), item bonuses.
 const TUNE={
  move:{
-  run:9,             // ground speed (x1.15 per Boots item)
+  run:7.5,             // ground speed (x1.15 per Boots item)
   groundAccel:14,    // how fast ground speed reaches what you press (higher = snappier)
   airAccel:5,        //   the same while jumping or falling
-  jump:14,           // jump launch speed
+  jump:12.5,           // jump launch speed
   jumps:2,           // jumps in a row before landing (2 = double jump)
   flyDelay:.22,      // hold Space this long in the air to take off
  },
  flight:{            // speed builds up while you fly; the stages are fractions of maxSpeed
-  maxSpeed:100,      // top speed near the ground (up to x3.5 high above); +5% per Boots item
-  accel:15,          // how fast speed builds above cruise (fades near the top)
-  cruise:16,         // setting off, up to this speed...
-  cruiseAccel:12,    //   ...uses this acceleration (higher = quicker off the mark)
+  maxSpeed:85,      // top speed near the ground (up to x3.5 high above); +5% per Boots item
+  accel:12.5,          // how fast speed builds above cruise (fades near the top)
+  cruise:13,         // setting off, up to this speed...
+  cruiseAccel:10,    //   ...uses this acceleration (higher = quicker off the mark)
   turn:6,            // steering, radians per second, when slow
   turnMax:1.7,       //   and at top speed
   turnLoss:.35,      // speed lost in hard turns
   coast:.45,         // how fast speed fades when you let go (higher = stops sooner)
-  brake:55,          // pulling back against your motion
+  brake:46,          // pulling back against your motion
   stage1:.25,        // a white outline of wind
   stage2:.45,        // stronger wind
   stage3:.7,         // fire starts to form
@@ -32,12 +32,12 @@ const TUNE={
  dash:{
   charges:3,
   recharge:2.5,      // seconds per charge, one at a time
-  speed:26,          // on the ground
+  speed:22,          // on the ground
   time:.25,          //   for this long
-  boost:16,          // in flight: speed added at once...
+  boost:14,          // in flight: speed added at once...
   boostTime:1.2,     //   ...then this long (dashes add up)...
   boostAccel:2.2,    //   ...of acceleration multiplied by this
-  lunge:70,          // in flight: extra speed during the dash itself, fading out over `time`
+  lunge:58,          // in flight: extra speed during the dash itself, fading out over `time`
  },
  dig:{               // flying fast and low ploughs a trench; everything grows from from to top speed
   from:.4,           // share of top speed where it starts
@@ -85,12 +85,12 @@ const TUNE={
   laserDpsBoss:70,   //   to the Warden and the Rival
  },
  enemy:{             // hp: hit points; spd: walking speed
-  soldier:{hp:20,spd:5.5},
+  soldier:{hp:20,spd:4.5},
   sniper:{hp:20,spd:0},
-  tank:{hp:260,spd:2.6},   // the heavy soldier
+  tank:{hp:260,spd:2.1},   // the heavy soldier
   armor:{hp:420,spd:3.2},  // the tank vehicle
   jet:{hp:120,spd:0},      // jets fly by their own rules (src/enemies/jets.js)
-  boss:{hp:1800,spd:3},    // the Warden
+  boss:{hp:1800,spd:2.4},    // the Warden
   rival:{hp:2600,spd:0},
  },
  enemyDmg:{          // damage they do to the hero

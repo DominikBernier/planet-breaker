@@ -1,3 +1,4 @@
+import {SZ} from '../core/constants.js';
 import {sfx} from '../audio/sound.js';
 import {P,gs,items} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
@@ -25,7 +26,7 @@ function punch(hc){ // hc 0 = quick jab, >0 = charged smash (0..1)
 // each combo hit steps into the punch; if an enemy is close in front, the step closes the gap to it
 function lunge(c){const up=P.pos.clone().normalize(),f=camDir(),fl=P.fly?f.clone():f.clone().addScaledVector(up,-f.dot(up)).normalize();
  let d=[1.6,1.9,1.3,3.2][c],dir=fl,best=null,bd=7.5;
- for(const e of gs.enemies){if(e.ko||e.dead||e.held||e.thrown||e.type==='jet')continue;const to=e.pos.clone().addScaledVector(e.pos.clone().normalize(),1.1*e.d.s).sub(P.pos.clone().addScaledVector(up,1.1)),l=to.length();
+ for(const e of gs.enemies){if(e.ko||e.dead||e.held||e.thrown||e.type==='jet')continue;const to=e.pos.clone().addScaledVector(e.pos.clone().normalize(),1.1*e.d.s).sub(P.pos.clone().addScaledVector(up,1.1*SZ)),l=to.length();
   if(l<bd&&to.dot(fl)/l>.6){bd=l;best=to}}
  if(best){if(!P.fly)best.addScaledVector(up,-best.dot(up));const l=best.length();dir=best.divideScalar(l||1);d=clamp(l-1.7,0,c===3?5:4)}
  P.lgD=dir;P.lgT0=P.lgT=c===3?.18:.13;P.lgV=2*d/P.lgT0} // finisher: short wind-up, then the hit
@@ -36,7 +37,7 @@ function strike(hc,c){if(gs.state!=='play')return;const fin=c===3,hk=fin?.55:hc;
  const sup=hc>0&&!fin&&(P.dashT>0||P.stage>=2);
  for(const e of gs.enemies)if(!e.ko&&!e.held&&!e.thrown&&capDist(e,pp)<rad+(sup?1.2:0)){if(e.type==='jet')e.lastHit=pp.clone();if(fin&&e.type!=='rival'&&e.type!=='boss'&&e.type!=='jet'&&e.hp>dmg){e.hp-=dmg*.5;ragdollEnemy(e,dir.clone().addScaledVector(up,.35).normalize(),pp,true);hit++;continue}if(hc>0&&!fin&&e.type==='jet'){jetShatter(e,(sup?P.dashDir.clone().lerp(dir,.5):dir.clone()).normalize(),pp)}else if(sup&&(e.type!=='rival'||e.st==='dazed')){ragdollEnemy(e,P.dashDir.clone().lerp(dir,.5).normalize(),pp,true)}else{damageEnemy(e,dmg,dir,pp);if(sup&&e.type==='rival'&&!e.dead)rivalKnock(e,P.dashDir.clone().lerp(dir,.5).normalize(),pp)}hit++}
  for(const c of gs.cars)if(!c.dead&&c.pos.distanceTo(pp)<rad+1.4){launchCar(c,dir);hit++}
- const sh=P.pos.clone().addScaledVector(up,1.85).addScaledVector(new V3().crossVectors(P.fwd,up).normalize(),P.side?.55:-.55);
+ const sh=P.pos.clone().addScaledVector(up,1.85*SZ).addScaledVector(new V3().crossVectors(P.fwd,up).normalize(),(P.side?.55:-.55)*SZ);
  fxBeam(sh,pp,0xffffff,.22+.2*hc,.12,.35);fxSphere(pp,rad,hit?0xffa05a:0xffd9b0,.16+.1*hc,hit?.32:.14);
  if(hc||items.core)fxRing(pp,up,rad*1.5,0xff8f3f,.35,.7);if(fin){fxRing(pp,dir,rad*2.2,0xffb36b,.3,.55);ragShock(pp,false)}if(c===2&&hit)fxRing(pp,dir,rad*1.2,0xffd166,.2,.4);
  if(cells){dust(pp,2+rad*.5,hc?5:2);for(let i=0;i<5+cells/6;i++)chunk(pp.clone().add(rndDir().multiplyScalar(rad*.5)),dir.clone().multiplyScalar(rnd(10,24)*(1+hc*.6)).addScaledVector(up,rnd(3,10)).add(rndDir().multiplyScalar(5)),rnd(.5,1.3),0xa59e92)}

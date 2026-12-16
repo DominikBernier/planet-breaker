@@ -1,5 +1,5 @@
 import {sfx} from '../audio/sound.js';
-import {R} from '../core/constants.js';
+import {R,SZ} from '../core/constants.js';
 import {P,gs,items,stats} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
 import {Q4,V3,clamp,damp,pick,rnd} from '../core/util.js';
@@ -63,7 +63,7 @@ function updStage(on){const F=TUNE.flight,sp=on?P.vel.length():0;P.spdK=clamp(sp
 
 // flying into things: the faster, the bigger the hole, the harder the hit and the less it slows you down
 function flightSmash(up){const st=Math.max(1,P.stage),I=TUNE.impact['s'+st],pw=stats.impact,d=P.dashDir.clone(),r=I.radius*Math.sqrt(pw),dmg=I.dmg*pw;
- const c=P.pos.clone().addScaledVector(up,1.2).addScaledVector(d,.9);
+ const c=P.pos.clone().addScaledVector(up,1.2*SZ).addScaledVector(d,.9);
  const n=carveAll(c,r,.5,d,1+.3*st)+carvePieces(c,r+.4,2+st);knockProps(c,r+2+st,12+6*st,d);
  for(const e of gs.enemies)if(!e.ko&&!e.dead&&!e.held&&!e.thrown&&!(gs.T-e.ramAt<.5)&&capDist(e,c)<r){e.ramAt=gs.T;hitEnemy(e,d,c,st,dmg,up)}
  for(const k of gs.cars)if(!k.dead&&!k.held&&!k.thrown&&k.pos.distanceTo(c)<r+1.5){if(st>=3)explodeCar(k);else if(!k.fly)launchCar(k,d)}

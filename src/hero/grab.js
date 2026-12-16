@@ -1,5 +1,5 @@
 import {sfx} from '../audio/sound.js';
-import {G,R,S} from '../core/constants.js';
+import {G,R,S,SZ} from '../core/constants.js';
 import {P,dirty,gs} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
 import {Q4,V3,_q,_v,basis,clamp,damp,perp,pick,rnd,rndDir} from '../core/util.js';
@@ -24,7 +24,7 @@ import {knockProps} from '../world/props.js';
 import {GR} from '../world/terrain.js';
 import {crater,splash,waterDepth} from '../world/water.js';
 // ---------- grab and throw
-gs.HOLD=null;gs.grab=null;gs.thrown=[];function grabProbe(){const up=P.pos.clone().normalize(),dir=camDir(),chest=P.pos.clone().addScaledVector(up,1.35),pp=chest.clone().addScaledVector(dir,2.6);
+gs.HOLD=null;gs.grab=null;gs.thrown=[];function grabProbe(){const up=P.pos.clone().normalize(),dir=camDir(),chest=P.pos.clone().addScaledVector(up,1.35*SZ),pp=chest.clone().addScaledVector(dir,2.6);
  let best=null,bd=2.8;for(const e of gs.enemies){if(e.ko||e.held||e.thrown||e.type==='boss'||(e.type==='rival'&&e.st!=='dazed'))continue;const er=e.type==='rival'?4.2:e.type==='jet'?5.5:2.8;if(capDist(e,pp)>er)continue;const d=capDist(e,pp);if(d<bd||e.type==='rival'){bd=d;best=e}}
  if(best)return{k:'enemy',e:best};
  for(const c of gs.cars)if(!c.dead&&!c.fly&&!c.held&&c.pos.distanceTo(pp)<3.4)return{k:'car',c};
@@ -130,7 +130,7 @@ function enemySlam(p){const h=gs.HOLD;gs.HOLD=null;const e=h.e,up=p.clone().norm
  burst(p.clone().addScaledVector(up,.5),e.d.armor,tk?18:10,.6,12);if(tk)burst(p.clone(),0xff8a3c,12,.7,12);
  groundBlast(p,tk,e,tk?400:300);P.vel.copy(up).multiplyScalar(8);P.dashT=0;if(P.fly)land(up)}
 function markThrown(h){if(h.kind==='rival'){h.e.held=false;h.e.thrown=true}if(h.kind==='enemy'){h.e.held=false;h.e.thrown=true}if(h.kind==='car'){h.c.held=false;h.c.thrown=true}}
-const HANDS=2.85,_qi=new Q4(),_qa=new Q4(),_qh=new Q4(),XAX=new V3(1,0,0);
+const HANDS=2.85*SZ,_qi=new Q4(),_qa=new Q4(),_qh=new Q4(),XAX=new V3(1,0,0);
 // where the held thing rests: sitting on the hero's raised hands, locked to his facing
 // the hero faces P.face (placeHero in views/hero.js uses the same basis); a knockdown drops what he holds, so no ragdoll pose here
 function holdRest(h){const up=P.pos.clone().normalize(),top=P.pos.clone().addScaledVector(up,HANDS),heroQ=basis(up,P.face,_qh);
@@ -141,8 +141,8 @@ function holdRest(h){const up=P.pos.clone().normalize(),top=P.pos.clone().addSca
   else h.half=Math.max(h.sc.x,h.sc.y,h.sc.z)*.85}
  h.q.copy(heroQ).multiply(h.qRel);return top.addScaledVector(up,h.half)}
 function updHold(dt){if(!gs.HOLD)return;const H=gs.HOLD,o=H.pos;
- if(gs.HOLD.kind==='rival'){const e=gs.HOLD.e,up=P.pos.clone().normalize(),d=camDir(),hp=P.pos.clone().addScaledVector(up,1.3).addScaledVector(d,3.4);
-  e.pos.copy(hp).addScaledVector(up,-1.9);basis(up,d.clone().negate().addScaledVector(up,d.dot(up)).normalize(),H.q);o.copy(e.pos);syncHeldView(H);
+ if(gs.HOLD.kind==='rival'){const e=gs.HOLD.e,up=P.pos.clone().normalize(),d=camDir(),hp=P.pos.clone().addScaledVector(up,1.3*SZ).addScaledVector(d,3.4*SZ);
+  e.pos.copy(hp).addScaledVector(up,-1.9*SZ);basis(up,d.clone().negate().addScaledVector(up,d.dot(up)).normalize(),H.q);o.copy(e.pos);syncHeldView(H);
   e.m.struggle(gs.T);
   gs.HOLD.t+=dt;gs.HOLD.cd-=dt;
   // smashing him through buildings: every wall he goes through hurts him a lot

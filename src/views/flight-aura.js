@@ -1,3 +1,4 @@
+import {SZ} from '../core/constants.js';
 import {sfx} from '../audio/sound.js';
 import {scene} from '../core/renderer.js';
 import {P,gs} from '../core/state.js';
@@ -51,7 +52,7 @@ const bend=new V3(); // shared by every layer
 const RIBN=46,RIBG=new THREE.InstancedBufferGeometry();
 {const g=new THREE.PlaneGeometry(1,1,16,1),sd=new Float32Array(RIBN*4);RIBG.index=g.index;RIBG.setAttribute('position',g.attributes.position);
  for(let i=0;i<RIBN;i++){sd[i*4]=(i+.5)/RIBN;for(let k=1;k<4;k++)sd[i*4+k]=Math.random()}RIBG.setAttribute('seed',new THREE.InstancedBufferAttribute(sd,4));RIBG.instanceCount=RIBN}
-const grp=new THREE.Group();grp.visible=false;scene.add(grp);
+const grp=new THREE.Group();grp.scale.setScalar(SZ);grp.visible=false;scene.add(grp);
 function layer(frag,order,u,vert,geo){const m=new THREE.Mesh(geo||GEO,new THREE.ShaderMaterial({vertexShader:vert||VERT,fragmentShader:frag,uniforms:num({time:0,op:0,rad:1,len:4,flare:.3,rough:0,bend,...u}),transparent:true,depthWrite:false,side:THREE.DoubleSide}));
  m.frustumCulled=false;m.renderOrder=order;grp.add(m);return m.material.uniforms}
 const outer=layer(FIRE,9,{hot:0,flare:.75,rough:.75}),inner=layer(FIRE,10,{hot:0,flare:.35,rough:.5}),wind=layer(RIBF,11,{dens:0,wid:.1,flare:.8},RIBV,RIBG);
@@ -67,7 +68,7 @@ const _up=new V3(),ease=(a,b,k,dt)=>{a.lerp(b,1-Math.exp(-k*dt));if(a.lengthSq()
 const FLAME=[0xff7a2e,0xffd166,0xff5a1f,0xffa040];
 function updFlightAura(dt){const air=airAt(P.pos),st=gs.state==='play'&&!P.intro?P.stage:0,L=LOOK[st];for(const k in L)cur[k]=damp(cur[k],L[k],L[k]>cur[k]?5:3.5,dt);
  const sp=P.vel.length();grp.visible=(cur.w+cur.f+cur.o)*air>.02&&sp>1;if(!grp.visible){last=st;fresh=true;return}
- _p.copy(P.pos).normalize();grp.position.copy(P.pos).addScaledVector(_p,1.15);_p.copy(P.vel).divideScalar(sp);
+ _p.copy(P.pos).normalize();grp.position.copy(P.pos).addScaledVector(_p,1.15*SZ);_p.copy(P.vel).divideScalar(sp);
  const up=_up.copy(P.pos).normalize();if(fresh){fresh=false;nose.copy(_p);tail.copy(_p)}else{_q.setFromUnitVectors(_up0,up);nose.applyQuaternion(_q);tail.applyQuaternion(_q)}_up0.copy(up); // the planet's curve is not a turn
  ease(nose,_p,4.5,dt);ease(tail,nose,3,dt);_p.copy(nose);_d.copy(grp.position).add(_p);grp.up.copy(P.pos).normalize();if(Math.abs(grp.up.dot(_p))>.98)grp.up.copy(P.fwd);grp.lookAt(_d);
  bend.copy(nose).sub(tail).applyQuaternion(_q.copy(grp.quaternion).invert());

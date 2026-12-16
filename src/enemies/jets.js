@@ -1,5 +1,5 @@
 import {AC,AU,sfx} from '../audio/sound.js';
-import {R} from '../core/constants.js';
+import {R,SZ} from '../core/constants.js';
 import {camera} from '../core/renderer.js';
 import {P,gs} from '../core/state.js';
 import {Q4,V3,ZAX,_m,clamp,damp,perp,pick,rnd,rndDir} from '../core/util.js';
@@ -19,7 +19,7 @@ import {GR} from '../world/terrain.js';
 import {crater} from '../world/water.js';
 function spawnJet(){const pu=P.pos.clone().normalize(),ax=perp(pu).applyAxisAngle(pu,rnd(0,6.28)),u=pu.clone().applyAxisAngle(ax,rnd(1.6,2.4)),p=u.multiplyScalar(R+rnd(70,90));
  const e=spawnEnemy('jet',p);e.dir=perp(p.clone().normalize());e.js='return';e.jt=rnd(4,7);e.spd=62;e.bank=0;e.mis=0;return e}
-function updJet(e,dt){const up=e.pos.clone().normalize(),m=e.m,alt=e.pos.length()-R,pu=P.pos.clone().normalize(),chest=P.pos.clone().addScaledVector(pu,1.1),to=chest.clone().sub(e.pos),dist=to.length();
+function updJet(e,dt){const up=e.pos.clone().normalize(),m=e.m,alt=e.pos.length()-R,pu=P.pos.clone().normalize(),chest=P.pos.clone().addScaledVector(pu,1.1*SZ),to=chest.clone().sub(e.pos),dist=to.length();
  const pAir=P.pos.length()-GR(P.pos)>10&&gs.state==='play';e.jt-=dt;let want,maxR;if(!e.hd)e.hd=e.dir.clone().addScaledVector(up,-e.dir.dot(up)).normalize();const flat=v=>{const w=v.clone().addScaledVector(up,-v.dot(up));return w.lengthSq()<1e-6?e.hd.clone():w.normalize()};
  if(e.js==='attack'){if(!pAir&&e.jt>1)e.jt=1;
   const lead=to.clone().addScaledVector(P.vel,clamp(dist/110,0,1.2));want=lead.normalize();if(dist>150){const tg=to.clone().addScaledVector(up,-to.dot(up));want=tg.normalize()}
@@ -89,7 +89,7 @@ const _qj=new Q4();
 function fireMissile(e){const fw=e.dir.clone(),up=e.pos.clone().normalize(),sd=new V3().crossVectors(fw,up).normalize().multiplyScalar(e.mis%2?1.6:-1.6),p=e.pos.clone().add(sd).addScaledVector(up,-.5);
  const g=makeMissile(p);
  gs.projs.push({pos:p.clone(),m:g,v:fw.clone().multiplyScalar(52),life:6,kind:'missile',t:0});sfx('whoosh',p,.7)}
-function missileBlast(p){const up=p.clone().normalize();carveAll(p,2.4,.6,null,1.4);carvePieces(p,2.6,3);knockProps(p,6,20);const ch=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.1),d=ch.distanceTo(p);
+function missileBlast(p){const up=p.clone().normalize();carveAll(p,2.4,.6,null,1.4);carvePieces(p,2.6,3);knockProps(p,6,20);const ch=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.1*SZ),d=ch.distanceTo(p);
  if(d<6){hurt(Math.round(20*(1-d/6))+6);const aw=ch.clone().sub(p).normalize();P.vel.addScaledVector(aw,18);P.knockT=Math.max(P.knockT,.3)}
  fxSphere(p,3.2,0xff8a3c,.35,.55);sparks(p,40,18,[0xffd166,0xff8a3c]);dust(p,3,3,0x6a6058);impactFrame(p,p.distanceTo(P.pos)<25?1:0);gs.shake=Math.max(gs.shake,clamp(1-p.distanceTo(P.pos)/60,0,1)*.5);sfx('boom',p,.8)}
 export {fireBlast,jetCrash,jetShatter,missileBlast,spawnJet,updJet,updJetAudio};

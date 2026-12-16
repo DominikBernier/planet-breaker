@@ -1,4 +1,4 @@
-import {BEAM,BOXG,CELLG,CRK,ORBG,S,SPH,TRACER,cmat,fxMat,mat} from '../core/constants.js';
+import {BEAM,BOXG,CELLG,CRK,ORBG,S,SPH,TRACER,cmat,fxMat,mat,SZ} from '../core/constants.js';
 import {TOON,camera,scene} from '../core/renderer.js';
 import {gs} from '../core/state.js';
 import {V3,YAX,ZAX,_c,_m,_o,pick,rnd,seededRnd} from '../core/util.js';
@@ -74,7 +74,7 @@ function makeLaserFx(){const mk=()=>{const o=new THREE.Mesh(BEAM,fxMat(0xff3b5c,
  return {bm:[mk(),mk()],spot}}
 function removeLaserFx(fx){for(const[o,c]of fx.bm)gs.world.remove(o,c);gs.world.remove(fx.spot)}
 function laserView(fx,hw,hit,fwd,rt,up,a,fl,on){
- fx.bm.forEach(([ob,cb],i)=>{const e0=hw.clone().addScaledVector(fwd,.3).addScaledVector(rt,i?.11:-.11).addScaledVector(up,.04),d=hit.clone().sub(e0),l=d.length();d.divideScalar(l||1);
+ fx.bm.forEach(([ob,cb],i)=>{const e0=hw.clone().addScaledVector(fwd,.3*SZ).addScaledVector(rt,(i?.11:-.11)*SZ).addScaledVector(up,.04*SZ),d=hit.clone().sub(e0),l=d.length();d.divideScalar(l||1);
   for(const m of[ob,cb]){m.position.copy(e0).addScaledVector(d,l/2);m.quaternion.setFromUnitVectors(YAX,d)}ob.scale.set(.36*a*fl,l,.36*a*fl);cb.scale.set(.13*a,l,.13*a);ob.material.opacity=.6*a});
  fx.spot.position.copy(hit);fx.spot.scale.setScalar((on?1.4:.01)*a*(1+.25*Math.sin(gs.T*60)))}
 // beams: the hero's green beam and the Rival's blue one (c: colours, hs: starting head size)
