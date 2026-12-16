@@ -44,12 +44,13 @@ function updPlayer(dt){
  updGrab(dt);P.jolt=Math.max(0,(P.jolt||0)-dt);
  if(gs.grab){wish.set(0,0,0);P.wish.set(0,0,0)}
  if(!P.fly&&!gs.grab&&!P.rag&&keys.Space&&!P.grounded&&P.spaceT>TUNE.move.flyDelay)startFly(up);
- updCharges(dt);P.dashBuf-=dt;if(P.dashBuf>0&&P.dashT<=0)startDash();
+ updCharges(dt);P.dashBuf-=dt;P.bncT-=dt;if(P.dashBuf>0&&P.dashT<=0)startDash();
  const dashing=P.dashT>0;if(dashing)P.dashTot+=dt;P.knockT-=dt;if(P.rag)updRag(dt);const knocked=P.knockT>0||P.rag>0;
  if(P.fly){P.flyT+=dt;
   const cd=camDir(),w3=new V3();if(keys.KeyW)w3.add(cd);if(keys.KeyS)w3.sub(cd);if(keys.KeyD)w3.add(right);if(keys.KeyA)w3.sub(right);
   if(keys.Space&&P.flyT>.25)w3.add(up);if(keys.KeyC)w3.sub(up);if(joy.x||joy.y)w3.addScaledVector(cd,-joy.y).addScaledVector(right,joy.x);if(gs.grab)w3.set(0,0,0);if(w3.lengthSq()>1)w3.normalize();P.wish3.copy(w3);
-  if(!knocked)flyVelocity(dt,w3,!keys.Space&&!keys.KeyC&&w3.dot(cd)<-.3);else P.vel.multiplyScalar(Math.exp(-1.2*dt));
+  if(P.bncT>0&&!knocked)P.vel.multiplyScalar(Math.exp(-3*dt)); // thrown back by a wall
+  else if(!knocked)flyVelocity(dt,w3,!keys.Space&&!keys.KeyC&&w3.dot(cd)<-.3);else P.vel.multiplyScalar(Math.exp(-1.2*dt));
   if(P.lgT>0&&!dashing&&!knocked){const k=P.lgT/P.lgT0,v=P.lgV*k,cur=P.vel.dot(P.lgD);if(cur<v)P.vel.addScaledVector(P.lgD,v-cur)}
   P.pos.addScaledVector(P.vel,dt);if(knocked)P.lunge=0;if(P.lunge>0){P.pos.addScaledVector(P.vel,TUNE.dash.lunge*P.lunge*P.lunge*dt/Math.max(1,P.vel.length()));P.lunge=Math.max(0,P.lunge-dt/TUNE.dash.fade)}carryRound(up);if(P.pos.length()>R+520)P.pos.setLength(R+520);
  }else{P.lunge=0;
@@ -130,7 +131,7 @@ function updFace(dt){const up=P.pos.clone().normalize(),tan=v=>v.addScaledVector
  P.aimT=busy?.45:P.aimT-dt;tan(P.face);if(P.face.lengthSq()<1e-4)P.face.copy(P.fwd);P.face.normalize();
  if(gs.state!=='play'||P.intro||P.rag){P.face.copy(P.fwd);return}
  const aim=P.aimT>0,d=aim?P.fwd.clone():P.dashT>0?tan(P.dashDir.clone()):P.fly?tan(P.vel.clone()).multiplyScalar(.3):P.wish.clone();
- if(d.lengthSq()<(aim?0:.2))return; // standing still or going straight up: keep facing the same way
+ if(P.bncT>0||d.lengthSq()<(aim?0:.2))return; // standing still or going straight up: keep facing the same way
  d.normalize();const a=Math.atan2(_nA.crossVectors(P.face,d).dot(up),P.face.dot(d)),r=aim?28:11;P.face.applyAxisAngle(up,a*(1-Math.exp(-r*dt))).normalize()}
 // dashing on the ground carves a tunnel through anything in the way and keeps you going until you are out
 function dashSmash(up){

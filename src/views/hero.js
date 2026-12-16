@@ -67,7 +67,7 @@ function animHero(dt){
  if(P.rag){const f=gs.T*14;if(P.ragSkid)Object.assign(t,{thL:.3,knL:-.3,thR:.15,knR:-.5,shLx:2.6,shRx:2.8,shLz:-.4,shRz:.4,elL:.3,elR:.3,tx:0,hy:.95});
   else Object.assign(t,{thL:.9+Math.sin(f)*.6,knL:-1+Math.sin(f*1.3)*.5,thR:-.4+Math.cos(f)*.6,knR:-.6,shLx:2.2+Math.sin(f*1.1)*.8,shRx:-.6+Math.cos(f*.9)*1.2,shLz:-1.2,shRz:1.3,elL:.8,elR:.5,tx:.4})}
  else if(P.fly){const hsF=sp/TUNE.flight.cruise;
-  if(P.dashT>0||P.stage>=1){const u0=P.pos.clone().normalize(),cu=P.dashDir.dot(u0),cf=P.dashDir.dot(P.face);
+  if(P.dashT>0||P.stage>=1||P.bncT>0){const u0=P.pos.clone().normalize(),cu=P.dashDir.dot(u0),cf=P.dashDir.dot(P.face);
    if(cu>.55)Object.assign(t,{thL:.05,knL:-.15,thR:-.12,knR:-.3,shRx:3.05,shRz:-.08,elR:0,shLx:.15,shLz:-.28,elL:.35,tx:.04,hx:-.12,hy:.95}); // rocketing up: fist to the sky, legs together
    else if(cu<-.55&&P.stage<2)Object.assign(t,{thL:1.35,knL:-1.95,thR:-.08,knR:-.12,shLx:-.35,shRx:-.35,shLz:-1.75,shRz:1.75,elL:1.25,elR:1.25,tx:.22,hx:.12,hy:.95}); // dropping feet-first into a stomp
    else if(cf<-.4)Object.assign(t,{thL:1.0,knL:-1.25,thR:.45,knR:-.6,shLx:1.3,shRx:1.45,shLz:-.3,shRz:.3,elL:1.35,elR:1.1,tx:.28,hx:.5,hy:.95}); // shooting backwards: leaning back, guard up

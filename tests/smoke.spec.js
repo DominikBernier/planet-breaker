@@ -131,16 +131,18 @@ test('game boots and every major system runs without errors', async ({ page }) =
       const key = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
       const step = n => { for (let i = 0; i < n; i++) { P.hp = P.max; P.rag = 0; P.knockT = 0; pb.step(1 / 60); } };
       const air = h => { P.fly = true; P.flyT = 1; P.boostT = 0; P.pos.setLength(150 + h); P.vel.set(0, 0, 0); pb.setPitch(0); };
-      key('ShiftLeft', false); pb.setBuild('start'); air(60);
-      key('KeyW', true); step(600); out.startLate = P.stage; P.charges = 2; pb.startDash(); step(3); out.startDash = P.stage; step(90); out.startAfter = P.stage; key('KeyW', false);
+      key('ShiftLeft', false); pb.setBuild('start');
+      key('KeyW', true); for (let i = 0; i < 4 && !(out.startLate > 1); i++) { air(60); step(600); out.startLate = P.stage; } // again if he ran into a tower
+      P.charges = 2; pb.startDash(); step(3); out.startDash = P.stage; step(90); out.startAfter = P.stage; key('KeyW', false);
       pb.setBuild('endgame'); air(60); key('KeyW', true); step(60); out.early = P.stage; step(600); out.late = P.stage; out.fast = P.vel.length();
       key('KeyW', false); step(30); out.glide = P.vel.length();
       air(60); P.charges = 4; key('KeyW', true); pb.startDash(); out.charges = P.charges; step(60); out.dashed = P.vel.length(); out.spent = P.charges; step(200); out.refilled = P.charges; key('KeyW', false);
       // straight through a building at each end of the scale
       const used = new Set(); // a fresh building each time: an old tunnel would let him straight through
-      const hit = (v, build) => { pb.setBuild(build); const b = pb.buildings.filter(b => !b.dead && !b.lm && b.ny > 20 && !used.has(b)).sort((a, c) => c.alive - a.alive)[0], up = b.mid.clone().normalize(), d = pb.perp(up), a0 = b.alive; used.add(b);
-        P.fwd.copy(d); P.pos.copy(b.mid).addScaledVector(d, -(Math.max(b.nx, b.nz) / 2 + 6)); const l = b.mid.length(); air(0); P.pos.setLength(l); P.vel.copy(d).multiplyScalar(v); let keep = 1; for (let i = 0; i < 50; i++) { const s = P.vel.length(); step(1); keep = Math.min(keep, P.vel.length() / s); } out[build + v] = keep; return a0 - b.alive; };
-      out.slow = hit(26, 'endgame'); out.top = hit(85, 'endgame'); hit(48, 'start'); hit(48, 'endgame'); pb.setBuild('start');
+      const blocks = () => pb.buildings.reduce((n, b) => n + b.alive, 0); // all of them: a neighbour may be in the way
+      const hit = (v, build) => { pb.setBuild(build); const b = pb.buildings.filter(b => !b.dead && !b.lm && b.ny > 20 && !used.has(b)).sort((a, c) => c.alive - a.alive)[0], up = b.mid.clone().normalize(), d = pb.perp(up), a0 = blocks(); used.add(b);
+        P.fwd.copy(d); P.pos.copy(b.mid).addScaledVector(d, -(Math.max(b.nx, b.nz) / 2 + 6)); const l = b.mid.length(); air(0); P.pos.setLength(l); P.vel.copy(d).multiplyScalar(v); let keep = 1; out.back = 0; for (let i = 0; i < 50; i++) { const s = P.vel.length(); step(1); out.back = Math.min(out.back, P.vel.dot(d)); keep = Math.min(keep, P.vel.length() / s); } out[build + v] = keep; return a0 - blocks(); };
+      out.slow = hit(26, 'endgame'); out.slowBack = out.back; out.top = hit(85, 'endgame'); hit(48, 'start'); out.fastBack = out.back; hit(48, 'endgame'); pb.setBuild('start');
       return out;
     });
     expect(r.startLate, 'a new run tops out at stage 2').toBe(2);
@@ -154,6 +156,8 @@ test('game boots and every major system runs without errors', async ({ page }) =
     expect([r.charges, r.spent, r.refilled]).toEqual([3, 3, 4]);
     expect(r.dashed, 'a dash leaves him fast').toBeGreaterThan(40);
     expect(r.slow, 'stage 1 makes a hole').toBeGreaterThan(0);
+    expect(r.slowBack, 'and throws him back').toBeLessThan(-5);
+    expect(r.fastBack, 'stage 2 goes through').toBeGreaterThan(-1);
     expect(r.top, 'stage 4 destroys far more').toBeGreaterThan(r.slow * 4);
   });
 

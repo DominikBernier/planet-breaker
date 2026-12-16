@@ -69,6 +69,7 @@ const TUNE={
   s2:{radius:2.6,dmg:90},
   s3:{radius:3.4,dmg:220},
   s4:{radius:4.4,dmg:500},
+  bounce:{speed:11,time:.35,radius:2.8}, // at stage 1 a building throws him back: how fast, how long he has no control, the hole he leaves
   killStage:3,       // below this stage, flying into soldiers and tanks only shoves them
   shove:.55,         //   at this share of your speed
   blastRadius:7,     // the stage 4 explosion

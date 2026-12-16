@@ -11,7 +11,7 @@ import {fxRing} from '../fx/effects.js';
 import {bigHeld,groundBlast,heldBlast} from './grab.js';
 import {land,meteorStrike} from './player.js';
 import {impactFrame,sparks,starFlash} from '../render/look.js';
-import {carveAll} from '../world/buildings.js';
+import {carveAll,collide} from '../world/buildings.js';
 import {explodeCar,launchCar} from '../world/cars.js';
 import {carvePieces} from '../world/pieces.js';
 import {knockProps} from '../world/props.js';
@@ -72,11 +72,14 @@ function updStage(on){const F=TUNE.flight,sp=on?P.vel.length():0,v=sp/altMul();P
 // flying into things: the faster, the bigger the hole, the harder the hit and the less it slows you down
 function flightSmash(up){const st=Math.max(1,P.stage),I=TUNE.impact['s'+st],pw=stats.impact,d=P.dashDir.clone(),r=I.radius*Math.sqrt(pw),dmg=I.dmg*pw;
  const c=P.pos.clone().addScaledVector(up,1.2*SZ).addScaledVector(d,.9);
- const n=carveAll(c,r,.5,d,1+.3*st)+carvePieces(c,r+.4,2+st);knockProps(c,r+2+st,12+6*st,d);
+ const N=new V3();if(st===1)collide(c.clone(),r,N); // which way the wall faces, before it breaks
+ const nb=carveAll(c,r,.5,d,1+.3*st),n=nb+carvePieces(c,r+.4,2+st);knockProps(c,r+2+st,12+6*st,d);
  for(const e of gs.enemies)if(!e.ko&&!e.dead&&!e.held&&!e.thrown&&!(gs.T-e.ramAt<.5)&&capDist(e,c)<r){e.ramAt=gs.T;hitEnemy(e,d,c,st,dmg,up)}
  for(const k of gs.cars)if(!k.dead&&!k.held&&!k.thrown&&k.pos.distanceTo(c)<r+1.5){if(st>=3){explodeCar(k);spend('car')}else if(!k.fly){launchCar(k,d);spend('car')}}
  if(!n)return;
  if(bigHeld()){heldBlast(c.clone().addScaledVector(d,1.5),false);P.vel.multiplyScalar(.6);return}
+ // too slow to get through: he leaves a dent and is thrown back. Someone who came in faster keeps going, and so does a graze
+ if(st>1)P.thruAt=gs.T;else if(nb&&gs.T-P.thruAt<.8)P.thruAt=gs.T;else if(nb&&N.normalize().dot(d)<-.4){wallBounce(c,d,N);return}
  if(P.impCd>0)return;
  const fresh=gs.T-(P.smashAt===undefined?-9:P.smashAt)>.8;P.impCd=.14;P.smashAt=gs.T;{const v=P.vel.length();spend('wall');const lo=Math.min(v,TUNE.flight.at1*1.1);if(P.vel.length()<lo)P.vel.setLength(lo)} // never so slow that he gets stuck inside
  sparks(c,14+6*st,14+5*st,null,d);dust(c,2+.5*st,2);gs.shake=Math.max(gs.shake,.18+.1*st);
@@ -84,6 +87,10 @@ function flightSmash(up){const st=Math.max(1,P.stage),I=TUNE.impact['s'+st],pw=s
  // top speed: the hero is the bomb
  const b=TUNE.impact.blastRadius*Math.sqrt(pw);carveAll(c,b,.35,d,2);carvePieces(c,b+.5,8);damageArea(c,b+2,TUNE.impact.blastDmg*pw);knockProps(c,b*2,30);
  fireBlast(c,.85,true);dust(c,4,3,0x3a3236);fxRing(c,d,b*2,0xffb36b,.4,.7);starFlash(c,12,0xffc48a,.2);impactFrame(c,fresh?1:0);if(fresh)gs.hitstop=Math.max(gs.hitstop,.07)}
+function wallBounce(c,d,N){const B=TUNE.impact.bounce,h=c.clone().addScaledVector(d,.8);
+ carveAll(h,B.radius,.7,d,1.8);carvePieces(h,B.radius+.4,5);knockProps(c,B.radius+4,20,d);
+ P.vel.copy(N).addScaledVector(d,-1).setLength(B.speed);P.dashDir.copy(P.vel).normalize();P.bncT=B.time;P.dashT=0;P.dashBuf=0;P.lunge=0;P.boostT=0;P.impCd=.14;P.smashAt=gs.T;
+ sparks(c,30,20,null,d);dust(h,3.5,4);fxRing(c.clone(),d,6,0xffffff,.3,.7);starFlash(c,6,0xffffff,.16);impactFrame(c,0);gs.shake=Math.max(gs.shake,.45);gs.hitstop=Math.max(gs.hitstop,.06);sfx('heavy',null,.7);sfx('crumble',null,.8)}
 function hitEnemy(e,d,c,st,dmg,up){const big=e.type==='rival'||e.type==='boss',heavy=big||e.type==='tank'||e.type==='armor';
  sparks(c,12+5*st,14+4*st,null,d);sfx(st>=3||heavy?'heavy':'hit',null,.8);gs.shake=Math.max(gs.shake,.15+.08*st);impactFrame(c,0);
  const v0=P.vel.length();spend(big?'boss':TUNE.cost[e.type]?e.type:'soldier');
