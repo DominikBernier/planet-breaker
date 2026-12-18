@@ -31,6 +31,7 @@ const DK=0x3a3450,PT={
  trashcan:{h:1,r:.35,m:.4,p:[[CYL,0x6c6788,PM(0,.45,0,.55,.9,.55)],[CYL,0x4a4668,PM(0,.95,0,.6,.1,.6)]]},
  flowerbed:{h:.8,r:1,m:.5,p:[[BOXG,0xb9b4cc,PM(0,.2,0,2,.4,1.2)],[ICO,0xff7ab8,PM(-.6,.5,0,.5,.35,.5)],[ICO,0xffd24a,PM(0,.55,.1,.5,.35,.5)],[ICO,0xc59bff,PM(.6,.5,-.1,.5,.35,.5)],[ICO,0x3fae95,PM(0,.45,-.3,.9,.3,.4)]]},
  phonebox:{h:2.5,r:.6,m:.9,p:[[BOXG,0xe05468,PM(0,1.2,0,1,2.4,1)],[BOXG,0xaee4ff,PM(0,1.35,.51,.7,1.5,.03)],[BOXG,0xb83a4c,PM(0,2.42,0,1.1,.1,1.1)]]},
+ tlight:{h:4.6,r:.3,m:.6,p:[[CYL,DK,PM(0,2.2,0,.14,4.4,.14)],[BOXG,DK,PM(0,3.9,.25,.34,1,.3)],[ICO,0xff4f6a,PM(0,4.2,.42,.2,.2,.1)],[ICO,0xffd24a,PM(0,3.9,.42,.2,.2,.1)],[ICO,0x6fe08a,PM(0,3.6,.42,.2,.2,.1)]]},
  mailbox:{h:1.3,r:.3,m:.4,p:[[CYL,DK,PM(0,.45,0,.1,.9,.1)],[BOXG,0x3d7bd9,PM(0,1.05,0,.5,.5,.4)]]}};
 for(const k in PT){const t=PT[k];t.geo=mergeParts(t.p);t.mat=TOON({vertexColors:true});t.TY=new THREE.Matrix4().makeTranslation(0,-t.h/2,0)}
 gs.props=[];

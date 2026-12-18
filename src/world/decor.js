@@ -2,6 +2,7 @@ import {FLOOR} from '../core/constants.js';
 import {V3,pick,rnd,rndDir} from '../core/util.js';
 import {chunk} from '../fx/debris.js';
 import {KITS,MB,wipe} from '../views/city-kit.js';
+import {planFloor} from './rooms.js';
 // ---------- the details on a building: balconies, awnings, signs and rooftop gear outside, furniture inside.
 // Everything is one merged mesh per building (hidden with the building). Each item is tied to a wall or floor cell and
 // disappears when that cell does, or when a blast or a body passes through it.
@@ -74,45 +75,42 @@ function roofKit(b,D,sp){const list=sp.roof;if(!list||!list.length)return;const{
   let best=null;for(const c of cand)if(!best||c[2]>best[2]||(c[2]===best[2]&&Math.hypot(c[0]-(b.nx-1)/2,c[1]-(b.nz-1)/2)<Math.hypot(best[0]-(b.nx-1)/2,best[1]-(b.nz-1)/2)))best=c;
   if(best){const[i,k]=best,y=b.colTop[i+b.nx*k]+1;for(const e of[].concat(sp.crown)){const kit=typeof e==='string'?e:e[0],o=typeof e==='string'?{}:Object.assign({t:b.tint},e[1]);addItem(b,D,kit,i-hx,y,k-hz,0,o,cidx(b,i,y-1,k))}}}}
 function finish(b,D){const m=D.mb.mesh();if(!m){b.dec=null;return}D.mesh=m;b.g.add(m);D.verts=D.mb.pos.length/3;D.items=D.mb.items;D.mb=null}
-// ---------- inside (made the first time a building is hurt)
-const SETS={
- home:[['bed',3],['sofa',3],['tv',2],['table',3,'chairs'],['fridge',2],['stove',2],['shelf',2],['plant',2],['desk',1],['bath',1],['toilet',1]],
- office:[['desk',6,'chair'],['cubicle',4],['shelf',1],['plant',2],['fridge',1],['table',1,'chairs']],
- retail:[['shelf',6],['counter',2,'reg'],['crate',2],['plant',1],['stool',1]],
- restaurant:[['table',7,'chairs'],['counter',2,'stools'],['fridge',1],['stove',1],['plant',1]],
- theater:[['seats',9],['podium',1],['plant',1],['piano',1]],
- hospital:[['hbed',6],['desk',1,'chair'],['plant',1],['fridge',1],['toilet',1]],
- school:[['desk',7,'chair'],['lockers',2],['podium',1],['shelf',1]],
- warehouse:[['crate',6,'two'],['barrel',4],['machine',3],['shelf',3]],
- bank:[['counter',3,'reg'],['desk',3,'chair'],['safe',1],['plant',2],['shelf',1]],
- hotel:[['bed',4],['tv',2],['desk',1,'chair'],['bath',1],['plant',1],['sofa',1]],
- library:[['shelf',8],['table',3,'chairs'],['desk',1,'chair'],['plant',1]],
- police:[['desk',5,'chair'],['shelf',1],['lockers',2],['table',1,'chairs']],
- museum:[['podium',6],['plant',2],['sofa',1]],
- factory:[['machine',6],['crate',2],['barrel',3],['shelf',1]],
- church:[['seats',10],['podium',1]],
- gas:[['shelf',5],['counter',2,'reg'],['fridge',3],['crate',1]]};
-function ensureInterior(b){if(b.int!==undefined||!b.sp)return;b.int=null;const set=SETS[b.sp.int||'home']||SETS.home;if(!set)return;
- const mb=new MB(),att=new Map(),D={mb,att,mesh:null},{hx,hz}=frame(b),tot=set.reduce((a,e)=>a+e[1],0),stor=Math.max(1,...Array.from(b.hm)),cap=Math.min(150,30+stor*9);let placed=0;
- const rp=()=>{let r=Math.random()*tot;for(const e of set){r-=e[1];if(r<=0)return e}return set[0]};
- for(let s=0;s<stor&&placed<cap;s++){const g=b.sp.intG&&s===0?SETS[b.sp.intG]:null,use=g||set,cands=[];
-  for(let k=1;k<b.nz-1;k++)for(let i=1;i<b.nx-1;i++){if(Hc(b,i,k)<=s||!b.occ[cidx(b,i,s*FLOOR,k)])continue;
-   if(Hc(b,i-1,k)<=s||Hc(b,i+1,k)<=s||Hc(b,i,k-1)<=s||Hc(b,i,k+1)<=s)continue;cands.push([i,k])}
-  if(!cands.length)continue;const used=new Set(),n=Math.min(Math.ceil(cands.length/9),Math.ceil(cap/stor)+2);
-  for(let t=0;t<n*3&&used.size<n;t++){const[i,k]=cands[Math.floor(Math.random()*cands.length)],key=i+k*4096;if(used.has(key))continue;used.add(key);
-   const tt=use.reduce((a,e)=>a+e[1],0);let r=Math.random()*tt,e=use[0];for(const q of use){r-=q[1];if(r<=0){e=q;break}}
-   const x=i-hx+rnd(-.25,.25),z=k-hz+rnd(-.25,.25),y=s*FLOOR+1,yaw=Math.floor(rnd(0,4))*Math.PI/2+rnd(-.15,.15),anc=cidx(b,i,s*FLOOR,k);
-   const o={col:pick([0xd05a80,0x5a8ad0,0xe0b84a,0x5ab090,0x9a6ad0,0xc8884a]),two:e[2]==='two',reg:e[2]==='reg'};
-   addItem(b,D,e[0],x,y,z,yaw,o,anc);placed++;
-   if(e[2]==='chairs'){const nch=Math.floor(rnd(2,5));for(let c=0;c<nch;c++){const a=c*Math.PI/2*(nch>3?1:2)+yaw,cx=Math.sin(a)*.85,cz=Math.cos(a)*.85;addItem(b,D,'chair',x+cx,y,z+cz,a+Math.PI,{col:o.col},anc);placed++}}
-   else if(e[2]==='chair'){addItem(b,D,'chair',x+Math.sin(yaw)*.7,y,z+Math.cos(yaw)*.7,yaw+Math.PI,{col:o.col},anc);placed++}
-   else if(e[2]==='stools'){for(let c=-1;c<=1;c++){addItem(b,D,'stool',x+Math.cos(yaw)*c*.7+Math.sin(yaw)*1,y,z-Math.sin(yaw)*c*.7+Math.cos(yaw)*1,0,{},anc);placed++}}}}
+// ---------- inside (made the first time a building is hurt): every storey is cut into rooms by rooms.js, then furnished
+const UPPER={shopsRow:'home',restaurant:'home',bank:'office',theater:'office',cinema:'office',fire:'office',cityhall:'office',police:'police',church:'church'};
+function bestRect(ok,nx,nz){// largest rectangle of free cells (histogram method)
+ const h=new Int16Array(nx);let best=null,ba=0;
+ for(let k=0;k<nz;k++){for(let i=0;i<nx;i++)h[i]=ok(i,k)?h[i]+1:0;
+  const st=[];for(let i=0;i<=nx;i++){const cur=i===nx?0:h[i];let start=i;while(st.length&&st[st.length-1][1]>=cur){const[si,sh]=st.pop();const ar=sh*(i-si);if(ar>ba){ba=ar;best={i0:si,i1:i-1,k0:k-sh+1,k1:k}}start=si}st.push([start,cur])}}
+ return best}
+// the plan of one storey (cached): which rectangle of floor is free, the rooms in it, and where people can stand
+function floorPlan(b,s){const pl=b.plans||(b.plans=[]);if(pl[s]!==undefined)return pl[s];pl[s]=null;
+ const ok=(i,k)=>i>0&&k>0&&i<b.nx-1&&k<b.nz-1&&Hc(b,i,k)>s&&Hc(b,i-1,k)>s&&Hc(b,i+1,k)>s&&Hc(b,i,k-1)>s&&Hc(b,i,k+1)>s&&b.occ[cidx(b,i,s*FLOOR,k)]&&!b.occ[cidx(b,i,s*FLOOR+1,k)];
+ const rc=bestRect(ok,b.nx,b.nz);if(!rc||(rc.i1-rc.i0<2)||(rc.k1-rc.k0<2))return null;
+ const kind=s>0&&UPPER[b.arch]?UPPER[b.arch]:s===0&&b.sp.intG?b.sp.intG:b.sp.int||'home';
+ const E=planFloor(kind,{x0:rc.i0-.5,x1:rc.i1+.5,z0:rc.k0-.5,z1:rc.k1+.5},s,b.arch==='house'?'house':'x');
+ const{hx,hz}=frame(b),inR=(x,z)=>{const i=Math.round(x),k=Math.round(z);return i>=rc.i0&&i<=rc.i1&&k>=rc.k0&&k<=rc.k1?[i,k]:null};
+ const spots=[];for(const sp of E.spots)if(inR(sp[0],sp[1]))spots.push({x:sp[0]-hx,y:s*FLOOR+1.05,z:sp[1]-hz});
+ return pl[s]={E,rc,inR,spots}}
+const storeys=b=>{if(b.stor)return b.stor;let n=1;for(let c=0;c<b.hm.length;c++)if(b.hm[c]>n)n=b.hm[c];return b.stor=n};
+// a place where a person can stand inside the building, in the building's own space (or null)
+function peekSpot(b){if(!b.sp)return null;for(let t=0;t<4;t++){const pl=floorPlan(b,Math.floor(Math.random()*storeys(b)));if(pl&&pl.spots.length){const p=pick(pl.spots);return new V3(p.x,p.y,p.z)}}return null}
+function ensureInterior(b){if(b.int!==undefined||!b.sp)return;b.int=null;
+ const mb=new MB(),att=new Map(),D={mb,att,mesh:null},{hx,hz}=frame(b),stor=storeys(b),cap=700;let placed=0;
+ for(let s=0;s<stor&&placed<cap;s++){const pl=floorPlan(b,s);if(!pl)continue;const{E,rc,inR}=pl,y=s*FLOOR+1;
+  for(const w of E.walls){const ax=w.ax,c=w.c,segs=[];
+   const pushSolid=(p0,p1)=>{const n=Math.max(1,Math.ceil((p1-p0)/3));for(let q=0;q<n;q++)segs.push([p0+(p1-p0)*q/n,p0+(p1-p0)*(q+1)/n,0])};
+   if(w.door>=0){pushSolid(w.a0,w.door-.55);segs.push([w.door-.55,w.door+.55,1]);pushSolid(w.door+.55,w.a1)}else pushSolid(w.a0,w.a1);
+   for(const[p0,p1,lin]of segs){const m=(p0+p1)/2,x=ax==='x'?m:c,z=ax==='x'?c:m,cell=inR(x,z);if(!cell)continue;
+    addItem(b,D,'pwall',x-hx,y,z-hz,ax==='x'?0:Math.PI/2,{len:p1-p0,lintel:!!lin,rr:Math.max(1.1,(p1-p0)*.55)},cidx(b,cell[0],s*FLOOR,cell[1]));placed++}}
+  for(const it of E.items){const cell=inR(it.x,it.z);if(!cell)continue;
+   addItem(b,D,it.kit,it.x-hx,y,it.z-hz,it.yaw+rnd(-.04,.04),it.o,cidx(b,cell[0],s*FLOOR,cell[1]));placed++}}
  const m=mb.mesh();if(!m)return;D.mesh=m;D.items=mb.items;b.g.add(m);b.int=D}
 // ---------- breaking things
-const _w=new V3();
+const _w=new V3(),_w2=new V3();
 function killItem(b,D,it,from,power){if(it.dead)return;it.dead=true;wipe(D.mesh,it);
- if(b.g.matrixWorld){_w.set(it.cx,it.cy,it.cz).applyMatrix4(b.g.matrixWorld);const up=b.up,n=it.r>1.5?3:2;
-  for(let t=0;t<n;t++){const v=rndDir().multiplyScalar(rnd(1,4)).addScaledVector(up,rnd(1,4));if(from)v.addScaledVector(from,rnd(2,8)*(power||1));chunk(_w,v,rnd(.18,.4),it.col,rnd(1.5,3))}}}
+ if(b.g.matrixWorld){_w.set(it.cx,it.cy,it.cz).applyMatrix4(b.g.matrixWorld);const up=b.up,n=Math.max(3,Math.min(9,Math.round(it.r*4))),sz=Math.max(.14,Math.min(.55,it.r*.32)),pw=power||1;
+  for(let t=0;t<n;t++){const v=rndDir().multiplyScalar(rnd(1.5,5)).addScaledVector(up,rnd(1,4.5));if(from)v.addScaledVector(from,rnd(3,11)*pw);
+   _w2.copy(_w).addScaledVector(rndDir(),it.r*.4);chunk(_w2,v,rnd(sz*.6,sz*1.2),t%3===2?0x6a4a30:it.col,rnd(3,6))}}}
 function dropAnchor(b,c){for(const D of[b.dec,b.int]){if(!D)continue;const l=D.att.get(c);if(l){for(const it of l)killItem(b,D,it);D.att.delete(c)}}}
 function killNear(b,L,rad,dir){for(const D of[b.dec,b.int]){if(!D)continue;for(const it of D.items){if(it.dead)continue;const dx=it.cx-L.x,dy=it.cy-L.y,dz=it.cz-L.z,rr=rad+it.r*.45;if(dx*dx+dy*dy+dz*dz<rr*rr)killItem(b,D,it,dir,1)}}}
-export {dress,dropAnchor,ensureInterior,killNear};
+export {dress,dropAnchor,ensureInterior,killNear,peekSpot};

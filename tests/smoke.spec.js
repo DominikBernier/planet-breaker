@@ -14,6 +14,16 @@ test('game boots and every major system runs without errors', async ({ page }) =
   await page.locator('#ovB').click();
   expect(await page.evaluate(() => document.pointerLockElement), 'Play must not capture the mouse in tests').toBeNull();
 
+  // Cities are dense and the wilds are full of trees, so flight tests start from flat open ground far from both
+  await page.evaluate(() => {
+    window.__open = () => { const pb = window.__pb, P = pb.P;
+      let best = null, bd = -1; const up0 = P.pos.clone().normalize(), pr = pb.gs.props.map(x => x.p);
+        for (let i = 0; i < 1500; i++) { const d = up0.clone().set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize(), q = d.clone().multiplyScalar(pb.R), h = pb.hAt(q);
+          if (!(h > 0.3 && h < 3)) continue; let m = 1e9; for (const b of pb.buildings) m = Math.min(m, b.O.distanceTo(q) - 40); for (const p of pr) m = Math.min(m, p.distanceTo(q)); if (m > bd) { bd = m; best = d; } if (bd > 40) break; }
+        if (best) { P.pos.copy(best).multiplyScalar(pb.R + 30); const f = P.fwd.clone().addScaledVector(best, -P.fwd.dot(best)); if (f.lengthSq() < 1e-4) f.set(1, 0, 0).addScaledVector(best, -best.x); P.fwd.copy(f.normalize()); P.face.copy(P.fwd); pb.gs.snapCam = true; window.__openSpot = bd; }
+    };
+  });
+
   // Step the sim by hand (fixed 1/60 s) so the run doesn't depend on machine speed.
   // `fn` is code run once before stepping, with the hooks object as `pb`.
   const run = (n, fn) => page.evaluate(({ n, fn }) => {
@@ -140,7 +150,10 @@ test('game boots and every major system runs without errors', async ({ page }) =
       // straight through a building at each end of the scale
       const used = new Set(); // a fresh building each time: an old tunnel would let him straight through
       const blocks = () => pb.buildings.reduce((n, b) => n + b.alive, 0); // all of them: a neighbour may be in the way
-      const hit = (v, build) => { pb.setBuild(build); const b = pb.buildings.filter(b => !b.dead && !b.lm && b.ny > 20 && !used.has(b) && b.hm[(b.nx >> 1) + b.nx * (b.nz >> 1)] * 5 + 1 >= b.ny).sort((a, c) => c.alive - a.alive)[0], up = b.mid.clone().normalize(), d = pb.perp(up), a0 = blocks(); used.add(b);
+      const hit = (v, build) => { pb.setBuild(build); const pool = pb.buildings.filter(b => !b.dead && !b.lm && b.ny > 20 && !used.has(b) && b.hm[(b.nx >> 1) + b.nx * (b.nz >> 1)] * 5 + 1 >= b.ny && Math.min(b.nx, b.nz) >= 12 && b.hm.every(h => h === 0 || h === b.H) && b.hm.filter(h => h).length > b.nx * b.nz * 0.9), cand = (pool.length ? pool : pb.buildings.filter(b => !b.dead && !b.lm && b.ny > 20 && !used.has(b) && b.hm[(b.nx >> 1) + b.nx * (b.nz >> 1)] * 5 + 1 >= b.ny)).sort((a, c) => c.alive - a.alive), b = cand[0], up = b.mid.clone().normalize(), a0 = blocks(); let d = pb.perp(up), found = false; used.add(b);
+        // cities are dense now: come in from a side where the run-up is not inside a neighbouring building
+        for (let k = 0; k < 8; k++) { const dd = pb.perp(up).applyAxisAngle(up, k * Math.PI / 4), st = b.mid.clone().addScaledVector(dd, -(Math.max(b.nx, b.nz) / 2 + 6)); if (![0, 2, 4, 6, 8].some(t => pb.solidAt(st.clone().addScaledVector(dd, t)))) { d = dd; found = true; break; } }
+        (out.dbg = out.dbg || []).push([b.arch, b.alive, b.nx, b.nz, b.ny, found]);
         P.fwd.copy(d); P.pos.copy(b.mid).addScaledVector(d, -(Math.max(b.nx, b.nz) / 2 + 6)); const l = b.mid.length(); air(0); P.pos.setLength(l); P.vel.copy(d).multiplyScalar(v); let keep = 1; out.back = 0; for (let i = 0; i < 50; i++) { const s = P.vel.length(); step(1); out.back = Math.min(out.back, P.vel.dot(d)); keep = Math.min(keep, P.vel.length() / s); } out[build + v] = keep; return a0 - blocks(); };
       out.slow = hit(26, 'endgame'); out.slowBack = out.back; out.top = hit(85, 'endgame'); hit(48, 'start'); out.fastBack = out.back; hit(48, 'endgame'); pb.setBuild('start');
       return out;
@@ -155,7 +168,7 @@ test('game boots and every major system runs without errors', async ({ page }) =
     expect(r.glide, 'keeps most of the speed right after letting go').toBeGreaterThan(r.fast * 0.6);
     expect([r.charges, r.spent, r.refilled]).toEqual([3, 3, 4]);
     expect(r.dashed, 'a dash leaves him fast').toBeGreaterThan(40);
-    expect(r.slow, 'stage 1 makes a hole').toBeGreaterThan(0);
+    expect(r.slow, 'stage 1 makes a hole ' + JSON.stringify(r.dbg)).toBeGreaterThan(0);
     expect(r.slowBack, 'and throws him back').toBeLessThan(-5);
     expect(r.fastBack, 'stage 2 goes through').toBeGreaterThan(-1);
     expect(r.top, 'stage 4 destroys far more').toBeGreaterThan(r.slow * 4);
@@ -169,6 +182,7 @@ test('game boots and every major system runs without errors', async ({ page }) =
       const air = v => { P.hp = P.max; P.rag = 0; P.knockT = 0; P.fly = true; P.flyT = 1; P.boostT = 0; P.dashT = 0; P.dashBuf = 0; P.aimT = 0; P.punchT = 9; P.charges = 2; P.pos.setLength(188); pb.setPitch(0); P.vel.copy(P.fwd).multiplyScalar(v); };
       const step = n => { for (let i = 0; i < n; i++) { P.hp = P.max; pb.step(1 / 60); } };
       pb.setBuild('endgame');
+      window.__open(); // flat open ground, away from buildings and scenery
       const ram = (type, v) => { air(v); const e = pb.spawnEnemy(type, P.pos.clone().addScaledVector(P.fwd, 6)), d = P.fwd.clone(), p0 = e.pos.clone(); key('KeyW', true); step(30); key('KeyW', false);
         const o = { alive: !e.ko && !e.dead, moved: e.pos.clone().sub(p0).dot(d) }; e.dead = true; pb.gs.enemies = pb.gs.enemies.filter(x => x !== e); return o; };
       out.s1 = ram('soldier', 26); out.s2 = ram('soldier', 45); out.t2 = ram('tank', 45); out.s3 = ram('soldier', 85);
@@ -190,6 +204,7 @@ test('game boots and every major system runs without errors', async ({ page }) =
   });
 
   await test.step('space jumps then flies; flight ends only on the ground, with C or a hard hit', async () => {
+    await page.evaluate(() => window.__open());
     await free();
     const r = await page.evaluate(() => {
       const pb = window.__pb, P = pb.P, V = pb.THREE.Vector3, out = {};
@@ -226,6 +241,7 @@ test('game boots and every major system runs without errors', async ({ page }) =
   });
 
   await test.step('low fast flight digs a trench, and the hero can look straight down in the air', async () => {
+    await page.evaluate(() => window.__open());
     await free();
     const r = await page.evaluate(() => {
       const pb = window.__pb, P = pb.P, V = pb.THREE.Vector3, out = {};

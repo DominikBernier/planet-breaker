@@ -103,3 +103,12 @@ Done in commits: git + Vite → ESLint + smoke test → step 0 (module + `gs`) �
 
 ## Next steps
 1. GLTF assets via a preloaded asset manifest (url, scale, rotation fix-up — current models face −Z, glTF faces +Z — bone→socket map, clip→action map), with the toon material swapped in. A GLTF view implements the same contract: `update` maps `e.st`/speed to animation clips, `part`/`detach` hide a limb on the skinned mesh and return a pre-cut limb mesh, and the jet needs its own breakup points instead of `JETPTS`.
+
+## Cities, second pass (interiors, people, buses)
+- Lots are filled recursively (`fillLot` in world.js): a building in one corner, then the leftover strips; anything too small becomes a park (green, trees, benches). Midtown ring zone added between downtown and the rest.
+- `world/rooms.js` (pure logic) cuts each storey into rooms and furnishes them per building type (apartment units: kitchen/living/bedrooms/bath; bank: lobby, teller line, offices, vault; hotels/hospitals/schools: corridor with rooms; theatres, churches, shops, restaurants, offices ...). `decor.js` `floorPlan(b,s)` caches the plan per storey; `ensureInterior` turns it into furniture plus `pwall` partition segments (made at the first hit on a building).
+- Furniture and partitions break into more, bigger chunks that fly with the blow (`killItem`).
+- Civilians: also stand indoors (`peekSpot`, plan "spots") and wait at bus stops (`gs.busStops`); up to 56 outside and 30 inside.
+- Vehicles: 8 city buses (`makeCar('bus')`) stop at bus stops; every car/bus has people inside (transparent glass mesh, `occ` count; a burst of red chunks when it explodes).
+- Intersections have zebra crossings, stop lines and traffic lights (`tlight` prop).
+- Smoke test: `window.__open()` teleports to flat open ground before the flight steps; the smash test prefers plain box buildings. It is still occasionally flaky (about 1 run in 6) in the dash/aim checks.

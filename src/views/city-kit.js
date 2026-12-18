@@ -9,10 +9,10 @@ const GEO={box:new THREE.BoxGeometry(1,1,1),cyl:new THREE.CylinderGeometry(.5,.5
  prism:((()=>{const s=new THREE.Shape();s.moveTo(-.5,0);s.lineTo(.5,0);s.lineTo(0,1);s.closePath();const g=new THREE.ExtrudeGeometry(s,{depth:1,bevelEnabled:false});g.translate(0,0,-.5);return g})())};
 const COLS=new Map(),COL=h=>{let c=COLS.get(h);if(!c){const t=new THREE.Color(h);c=[t.r,t.g,t.b];COLS.set(h,c)}return c};
 // ---- the sign atlas: one canvas of shop and building names, used by every sign
-const LABELS=['BANK','CAFE','PIZZA','DINER','CINEMA','THEATRE','HOTEL','PHARMACY','BOOKS','MARKET','SUSHI','BAR','GYM','ARCADE','DELI','BAKERY','HOSPITAL','POLICE','FIRE DEPT','LIBRARY','MUSEUM','SCHOOL','CITY HALL','GAS','FLORIST','PUB','NOODLES','TACOS','TOYS','SHOES','OPEN'];
+const LABELS=['BANK','CAFE','PIZZA','DINER','CINEMA','THEATRE','HOTEL','PHARMACY','BOOKS','MARKET','SUSHI','BAR','GYM','ARCADE','DELI','BAKERY','HOSPITAL','POLICE','FIRE DEPT','LIBRARY','MUSEUM','SCHOOL','CITY HALL','GAS','FLORIST','PUB','NOODLES','TACOS','TOYS','SHOES','OPEN','BUS'];
 const LBG={BANK:'#1f6b4a',CAFE:'#7a4a2a',PIZZA:'#c9362f',DINER:'#d94a6a',CINEMA:'#2a2a6a',THEATRE:'#6a1f3a',HOTEL:'#2a4a7a',PHARMACY:'#16905f',BOOKS:'#6a4a8a',MARKET:'#d9822b',SUSHI:'#c03a4a',BAR:'#4a2a6a',GYM:'#2a6a8a',ARCADE:'#7a2ab0',DELI:'#b8742b',BAKERY:'#c8884a',
- HOSPITAL:'#d9eef2',POLICE:'#1f3f8a',['FIRE DEPT']:'#c42a2a',LIBRARY:'#4a5a3a',MUSEUM:'#5a4a3a',SCHOOL:'#b8862b',['CITY HALL']:'#3a4a6a',GAS:'#d93a2a',FLORIST:'#d95a9a',PUB:'#3a5a2a',NOODLES:'#d94a2a',TACOS:'#d9a22b',TOYS:'#2ab0b0',SHOES:'#8a2a5a',OPEN:'#1f7a3f'};
-const LW=256,LH=64,ATLAS_ROWS=16,SIGNS=(()=>{const c=document.createElement('canvas');c.width=LW*2;c.height=LH*ATLAS_ROWS;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);const rect={};
+ HOSPITAL:'#d9eef2',POLICE:'#1f3f8a',['FIRE DEPT']:'#c42a2a',LIBRARY:'#4a5a3a',MUSEUM:'#5a4a3a',SCHOOL:'#b8862b',['CITY HALL']:'#3a4a6a',GAS:'#d93a2a',FLORIST:'#d95a9a',PUB:'#3a5a2a',NOODLES:'#d94a2a',TACOS:'#d9a22b',TOYS:'#2ab0b0',SHOES:'#8a2a5a',OPEN:'#1f7a3f',BUS:'#102a5a'};
+const LW=256,LH=64,ATLAS_ROWS=17,SIGNS=(()=>{const c=document.createElement('canvas');c.width=LW*2;c.height=LH*ATLAS_ROWS;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);const rect={};
  LABELS.forEach((t,i)=>{const col=i%2,row=Math.floor(i/2),px=col*LW,py=row*LH;x.fillStyle=LBG[t]||'#333';x.fillRect(px,py,LW,LH);x.fillStyle='rgba(255,255,255,.22)';x.fillRect(px,py,LW,5);x.fillStyle='rgba(0,0,0,.25)';x.fillRect(px,py+LH-5,LW,5);
   x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=3;x.strokeRect(px+4,py+4,LW-8,LH-8);x.font='900 40px Impact, Arial Black, sans-serif';x.textAlign='center';x.textBaseline='middle';
   let fs=40;while(x.measureText(t).width>LW-34&&fs>16){fs-=2;x.font='900 '+fs+'px Impact, Arial Black, sans-serif'}
@@ -45,15 +45,15 @@ class MB{constructor(){this.pos=[];this.nor=[];this.col=[];this.uv=[];this.idx=[
   let bx=x,by=y,bz=z;if(r){_n.set(0,0,.06).applyQuaternion(r);bx+=_n.x;by+=_n.y;bz+=_n.z}else bz+=.06;this.box(bx,by,bz,w,h,.04,0xffffff,rot,SIGNS.rect[label]||SIGNS.rect.OPEN)}
  // run kit(m,o) as one item at (x,y,z) facing yaw; bounds: centre (cx,cy,cz) relative to the item and radius r
  item(kit,x,y,z,yaw,o,anchor){this.base(x,y,z,yaw);const v0=this.pos.length/3;kit(this,o||{});const k=KITR[kit.name]||[0,1,0,1.5];
-  const it={v0,v1:this.pos.length/3,anchor,cx:x+k[0],cy:y+k[1],cz:z+k[2],r:k[3],dead:false,col:o&&o.dc||0xb0a8c8};
-  if(k.length>4){it.r=Math.max(it.r,k[4])}
+  const it={v0,v1:this.pos.length/3,anchor,cx:x+k[0],cy:y+k[1],cz:z+k[2],r:k[3],dead:false,col:o&&o.dc||(o&&o.col&&(kit.name==='sofa'||kit.name==='bed'||kit.name==='chair'))&&o.col||DC[kit.name]||0xb0a8c8};
+  if(o&&o.rr)it.r=o.rr;
   // centre in building space: rotate the offset by yaw
   const sn=Math.sin(yaw||0),cs=Math.cos(yaw||0);it.cx=x+k[0]*cs+k[2]*sn;it.cz=z-k[0]*sn+k[2]*cs;
   this.items.push(it);return it}
- mesh(){if(!this.pos.length)return null;const g=new THREE.BufferGeometry(),nn=this.nor.length,no=new Int8Array(nn),cl=new Uint8Array(nn);for(let i=0;i<nn;i++){no[i]=Math.round(this.nor[i]*127);cl[i]=Math.round(this.col[i]*255)}
+ mesh(mat){if(!this.pos.length)return null;const g=new THREE.BufferGeometry(),nn=this.nor.length,no=new Int8Array(nn),cl=new Uint8Array(nn);for(let i=0;i<nn;i++){no[i]=Math.round(this.nor[i]*127);cl[i]=Math.round(this.col[i]*255)}
   g.setAttribute('position',new THREE.Float32BufferAttribute(this.pos,3));g.setAttribute('normal',new THREE.BufferAttribute(no,3,true));
   g.setAttribute('color',new THREE.BufferAttribute(cl,3,true));g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));g.setIndex(new THREE.BufferAttribute(new Uint32Array(this.idx),1));
-  g.attributes.position.setUsage(THREE.DynamicDrawUsage);const m=new THREE.Mesh(g,DECORM);m.frustumCulled=false;m.matrixAutoUpdate=true;return m}}
+  g.attributes.position.setUsage(THREE.DynamicDrawUsage);const m=new THREE.Mesh(g,mat||DECORM);m.frustumCulled=false;m.matrixAutoUpdate=true;return m}}
 // wipe one item's triangles (they collapse onto one point and vanish)
 function wipe(mesh,it){const a=mesh.geometry.attributes.position,arr=a.array;for(let i=it.v0*3;i<it.v1*3;i+=3){arr[i]=arr[it.v0*3];arr[i+1]=arr[it.v0*3+1];arr[i+2]=arr[it.v0*3+2]}a.needsUpdate=true}
 // ---- palette
@@ -132,13 +132,21 @@ function hbed(m){m.box(0,.55,0,.95,.2,2,WHT);m.box(0,.25,0,.8,.5,1.8,METALD);m.b
 function lockers(m){for(let i=0;i<3;i++){m.box(-.62+i*.62,1,0,.58,2,.5,[0x4a8ad0,0x3a7ac0,0x5a9ae0][i]);m.box(-.62+i*.62,1.3,.26,.4,.02,.02,DK)}}
 function tub(m){m.cyl(0,.5,0,.8,1,.8,0x6a8a6a)}
 function piano(m){m.box(0,.55,0,1.5,.9,.7,0x1c1c28);m.box(0,.95,.05,1.5,.06,.7,0x2a2a3a);m.box(0,.75,.4,1.4,.08,.2,WHT)}
+function ctable(m){m.box(0,.3,0,.9,.06,.6,WOOD);for(const x of[-1,1])for(const z of[-1,1])m.box(x*.38,.14,z*.24,.05,.28,.05,WOODD)}
+function screen(m){m.box(0,1.5,0,5.4,2.7,.15,0x1c1c28);m.box(0,1.5,.08,5.1,2.4,.03,0xdfe6f0)}
+function sink(m){m.box(0,.45,0,.9,.9,.62,0xd8d4e8);m.box(0,.93,0,.9,.05,.66,WHT);m.box(0,.97,0,.5,.06,.4,0x9fb0c8);m.box(0,1.15,-.22,.05,.3,.05,METAL);m.box(0,1.3,-.1,.05,.05,.25,METAL)}
+function wardrobe(m){m.box(0,1,0,1.4,2,.6,WOODD);m.box(0,1,.31,1.3,1.9,.02,WOOD);m.box(-.06,1,.33,.04,.5,.03,METAL);m.box(.06,1,.33,.04,.5,.03,METAL)}
+// an interior partition wall segment: o.len long, or just the lintel over a doorway
+function pwall(m,o){const len=o.len||3,h=3.9,t=.18,c=o.col||0xe6e1ef;if(o.lintel){m.box(0,(h+2.4)/2,0,len,h-2.4,t,c);return}m.box(0,h/2,0,len,h,t,c);m.box(0,.08,0,len+.02,.16,t+.03,0xb9b4cc)}
 function podium(m){m.box(0,.55,0,.9,1.1,.6,WOODD);m.box(0,1.15,0,1.0,.1,.7,WOOD)}
 const KITS={balcony,acWall,awning,door,sign,blade,fireEscape,flowerBox,pipe,coping,cornice,column,portico,marquee,lantern,ledge,bayWin,wallLamp,roofAC,waterTank,antenna,stairBox,billboard,solar,helipad,chimney,vents,skylight,dish,hvac,spire,dome,flagpole,steeple,chimneyStack,silo,gasCanopy,
- table,chair,bed,sofa,tv,fridge,stove,counter,desk,cubicle,shelf,toilet,bath,plant,stool,seats,crate,barrel,machine,safe,hbed,lockers,tub,piano,podium};
+ table,chair,bed,sofa,tv,fridge,stove,counter,desk,cubicle,shelf,toilet,bath,plant,stool,seats,crate,barrel,machine,safe,hbed,lockers,tub,piano,podium,ctable,screen,sink,wardrobe,pwall};
 // kit name -> [centre x,y,z relative to the item origin, radius] used to find what a blast or a body smashes through
 const KITR={balcony:[0,.7,.6,1.3],acWall:[0,.3,.3,.7],awning:[0,2.7,.55,1.8],door:[0,1.2,.6,1.8],sign:[0,0,.1,1.8],blade:[0,-.3,.6,.8],fireEscape:[0,-1,.7,2.8],flowerBox:[0,.1,.2,.6],pipe:[0,2.5,.1,2.6],coping:[0,.3,-.2,1.6],cornice:[0,.2,.2,1.6],column:[0,2,.5,2.1],portico:[0,3,1.2,4.5],marquee:[0,2.8,1.2,3.6],lantern:[0,-.1,.3,.4],ledge:[0,0,.1,1.2],bayWin:[0,1.2,.35,1.5],wallLamp:[0,0,.1,.3],
  roofAC:[0,.6,0,2],waterTank:[0,2.2,0,2.6],antenna:[0,4.5,0,5],stairBox:[0,1.2,0,2.2],billboard:[0,3,0,4.2],solar:[0,.5,0,3.8],helipad:[0,.1,0,5],chimney:[0,1,0,1.4],vents:[0,.6,0,1.4],skylight:[0,.3,0,1.6],dish:[0,.9,0,1.2],hvac:[0,1,0,2.6],spire:[0,5,0,5.5],dome:[0,3,0,4.8],flagpole:[0,3,0,3.2],steeple:[0,6,0,7],chimneyStack:[0,5,0,6],silo:[0,6,0,6.5],gasCanopy:[0,2.5,0,6.5],
- table:[0,.5,0,.9],chair:[0,.5,0,.5],bed:[0,.5,0,1.5],sofa:[0,.5,0,1.3],tv:[0,.6,0,.9],fridge:[0,.9,0,.9],stove:[0,.5,0,.7],counter:[0,.6,0,1.4],desk:[0,.6,0,1],cubicle:[0,.7,-.2,1.1],shelf:[0,1,0,1.2],toilet:[0,.4,0,.5],bath:[0,.4,0,1],plant:[0,.7,0,.7],stool:[0,.4,0,.4],seats:[0,.5,0,1.5],crate:[0,.5,0,.7],barrel:[0,.5,0,.5],machine:[0,1,0,1.4],safe:[0,.9,0,1],hbed:[0,.5,0,1.2],lockers:[0,1,0,1.4],tub:[0,.5,0,.8],piano:[0,.6,0,1],podium:[0,.6,0,.6]};
+ table:[0,.5,0,.9],chair:[0,.5,0,.5],bed:[0,.5,0,1.5],sofa:[0,.5,0,1.3],tv:[0,.6,0,.9],fridge:[0,.9,0,.9],stove:[0,.5,0,.7],counter:[0,.6,0,1.4],desk:[0,.6,0,1],cubicle:[0,.7,-.2,1.1],shelf:[0,1,0,1.2],toilet:[0,.4,0,.5],bath:[0,.4,0,1],plant:[0,.7,0,.7],stool:[0,.4,0,.4],seats:[0,.5,0,1.5],crate:[0,.5,0,.7],barrel:[0,.5,0,.5],machine:[0,1,0,1.4],safe:[0,.9,0,1],hbed:[0,.5,0,1.2],lockers:[0,1,0,1.4],tub:[0,.5,0,.8],piano:[0,.6,0,1],podium:[0,.6,0,.6],ctable:[0,.3,0,.5],screen:[0,1.5,0,2.8],sink:[0,.5,0,.6],wardrobe:[0,1,0,1.1],pwall:[0,1.9,0,1.8]};
+// the colour of the pieces a thing breaks into
+const DC={table:0xb98a5a,chair:0xb98a5a,bed:0x7aa0d8,sofa:0xd05a80,tv:0x2a2a3c,fridge:0xeaf0f4,stove:0xc9ccd8,counter:0x8a6a9a,desk:0xb98a5a,cubicle:0x8890b8,shelf:0x8a5f3a,toilet:0xf6f4fb,bath:0xf6f4fb,plant:0x3fae95,stool:0xd05a6a,seats:0xb02a4a,crate:0xc89a5a,barrel:0x4a7aa0,machine:0x5a8a9a,safe:0x6a6c82,hbed:0xf6f4fb,lockers:0x4a8ad0,piano:0x2a2a3a,podium:0xb98a5a,ctable:0xb98a5a,screen:0xdfe6f0,sink:0xd8d4e8,wardrobe:0x8a5f3a,pwall:0xe6e1ef};
 // kit functions have to be findable by name even after bundling
 for(const k in KITS)Object.defineProperty(KITS[k],'name',{value:k});
-export {DECORM,KITS,MB,SIGNS,wipe,WALL,TRIM};
+export {DECORM,KITS,MB,SIGNS,wipe,WALL,TRIM,DC};

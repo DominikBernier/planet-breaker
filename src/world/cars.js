@@ -16,7 +16,7 @@ import {GR,hAt} from './terrain.js';
 // a car is data: pos, q (orientation) and rot (the same orientation as angles, which a flying car spins);
 // its mesh is c.view (views/car.js), synced after it moves
 const CARKINDS=[['sedan',30],['hatch',20],['suv',18],['pickup',8],['van',8],['taxi',8],['sports',5]],CARCOL=[...CARC,0x9aa0b4,0x7a1f2a,0x1f3a6a,0xb8b4a8,0x20404a];
-function makeCar(){let r=Math.random()*99,kind='sedan';for(const[k,w]of CARKINDS){r-=w;if(r<=0){kind=k;break}}const col=kind==='taxi'?0xf5c518:pick(CARCOL),view=makeCarView(col,kind);const e=pick(gs.edges),c={kind,view,pos:new V3(),q:new Q4(),rot:new THREE.Euler(),col,dead:false,fly:false,held:false,thrown:false,vel:new V3(),spin:new V3(),t:0,e,fwd:Math.random()<.5,s:rnd(0,e.len),spd:rnd(7,11)};gs.cars.push(c);placeCar(c);view.sync(c)}
+function makeCar(forced){let r=Math.random()*99,kind=forced||'sedan';if(!forced)for(const[k,w]of CARKINDS){r-=w;if(r<=0){kind=k;break}}const col=kind==='taxi'?0xf5c518:pick(CARCOL),view=makeCarView(col,kind);const pool=kind==='bus'?gs.edges.filter(x=>x.kind==='grid'&&x.len>25):gs.edges;if(!pool.length)return;const e=pick(pool),c={kind,view,pos:new V3(),q:new Q4(),rot:new THREE.Euler(),col,dead:false,fly:false,held:false,thrown:false,vel:new V3(),spin:new V3(),t:0,e,fwd:Math.random()<.5,s:rnd(0,e.len),spd:kind==='bus'?rnd(5.5,7.5):rnd(7,11),occ:view.occ||0,wait:0,cool:0};gs.cars.push(c);placeCar(c);view.sync(c)}
 function edgeAt(e,s,fwd){s=clamp(s,0,e.len);if(!fwd)s=e.len-s;let i=1;while(i<e.cum.length-1&&e.cum[i]<s)i++;
  const a=e.wp[i-1],b=e.wp[i],l=e.cum[i]-e.cum[i-1]||1,t=(s-e.cum[i-1])/l,tg=b.clone().sub(a).normalize();if(!fwd)tg.negate();return[a.clone().lerp(b,t),tg]}
 const _cq=new Q4();
@@ -43,7 +43,9 @@ function updCar(c,dt){
   if(here&&hAt(cp)<-1.2){c.park=true} // stuck in a crater: abandoned
   else if(ahead){if(c.ut<=0&&!(roadBad(c.e,c.e.len-c.s+5,!c.fwd)||roadBad(c.e,c.e.len-c.s+10,!c.fwd))){carUturn(c);c.park=false}else c.park=true}
   else if(c.park&&!here)c.park=false}
- const spd=c.park?0:c.spd*(c.pan>0?2.3:1);c.s+=spd*dt;
+ // buses pull up at the bus stops they pass and wait a few seconds
+ if(c.kind==='bus'&&gs.busStops){c.cool-=dt;if(c.wait>0)c.wait-=dt;else if(c.cool<=0&&c.pan<=0){for(const st of gs.busStops)if(st.distanceToSquared(cp)<4.6*4.6){c.wait=rnd(3,5);c.cool=14;break}}}
+ const spd=c.park||c.wait>0?0:c.spd*(c.pan>0?2.3:1);c.s+=spd*dt;
  if(c.s>=c.e.len){const nd=gs.nodes[c.fwd?c.e.b:c.e.a],ni=gs.nodes.indexOf(nd);
   let opts=nd.e.filter(x=>x!==c.e).map(x=>({x,f:x.a===ni})).filter(o=>!(roadBad(o.x,1,o.f)||roadBad(o.x,5,o.f)||roadBad(o.x,10,o.f)));
   if(dz&&opts.length>1){opts.sort((A,B)=>{const ta=edgeAt(A.x,6,A.f)[0].distanceTo(dz),tb=edgeAt(B.x,6,B.f)[0].distanceTo(dz);return tb-ta});opts=[opts[0]]}
@@ -52,5 +54,5 @@ function updCar(c,dt){
 // cars being grabbed, held or thrown: grab.js moves their meshes for now, so copy that back into the data
 function launchCar(c,dir){if(c.fly||c.dead)return;c.fly=true;c.t=0;const up=c.pos.clone().normalize();c.vel.copy(dir).multiplyScalar(20).addScaledVector(up,12);c.spin.set(rnd(-6,6),0,rnd(-6,6))}
 function explodeCar(c){if(c.dead)return;c.dead=true;addDanger(c.pos,32);c.view.hide();const p=c.pos.clone();sparks(p,30,18,[0xffb36b,0xfff1a8,0xff6a3c]);starFlash(p,7,0xffa060,.2);knockProps(p,8,18);
- burst(p,c.col,10,.6,9);burst(p,0xff8a3c,6,.5,8);dust(p,3,3,0x4a4440);sfx('boom',p);fxSphere(p,4,0xff8a3c,.35,.6);damageArea(p,5,60,{player:12});gs.shake=Math.max(gs.shake,clamp(1-p.distanceTo(P.pos)/40,0,1)*.4)}
+ burst(p,c.col,10,.6,9);if(c.occ)burst(p,0xc0334a,Math.min(14,c.occ*2+2),.28,10);burst(p,0xff8a3c,6,.5,8);dust(p,3,3,0x4a4440);sfx('boom',p);fxSphere(p,4,0xff8a3c,.35,.6);damageArea(p,c.kind==='bus'?8:5,60,{player:12});gs.shake=Math.max(gs.shake,clamp(1-p.distanceTo(P.pos)/40,0,1)*.4)}
 export {DANGER,addDanger,edgeAt,explodeCar,launchCar,makeCar,updCars};

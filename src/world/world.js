@@ -26,7 +26,7 @@ const angTo=(a,b)=>Math.acos(clamp(a.clone().normalize().dot(b.clone().normalize
 function buildWorld(){
  if(gs.world)scene.remove(gs.world);gs.world=new THREE.Group();scene.add(gs.world);
  gs.HOLD=null;gs.grab=null;if(typeof gs.PB!=='undefined'){gs.PB=null;P.ab=null}crackRadius(0);gs.thrown=[];TRAILS.length=0;DANGER.length=0;GIBS.length=0;BLEED.length=0;SPLATS.length=0;terrainMeshes.length=0;gs.novas=[];gs.atmo=0;gs.atmoT=0;craters.length=0;P.fly=false;gs.buildings=[];gs.pieces=[];gs.enemies=[];gs.cars=[];gs.orbs=[];gs.projs=[];gs.fx=[];gs.props=[];dirty.clear();gs.destroyed=0;gs.boss=null;gs.bossDone=false;gs.squadT=6;gs.tankT=40;gs.sniperT=15;gs.armorT=45;gs.lmDown=0;gs.jetT=60;gs.clearT=0;
- gs.nodes=[];gs.edges=[];gs.bridges=[];rivers=[];forests=[];
+ gs.nodes=[];gs.edges=[];gs.busStops=[];gs.bridges=[];rivers=[];forests=[];
  for(const c of CH)c.life=0;for(const d of DUST)d.m.visible=false;
  // --- cities: the big Metro next to where you start, three towns spread over the far side of the planet
  const sa=(BIGC.outr+24)/R,C0=new V3(0,Math.cos(sa),Math.sin(sa)),A=C0.clone().negate(),U=perp(A),W=new V3().crossVectors(A,U),az=rnd(0,6.28);
@@ -99,20 +99,26 @@ function buildWorld(){
   const ctx={near:RW/2+9,sd:(b,x,y,z)=>{toWorld(b,_wv.set(x,y,z),_wv2);const q=cinv(_wv2);return roadDist(q[0],q[1])}};
   const wpick=pool=>{let r=Math.random()*pool.reduce((s0,e0)=>s0+e0[1],0);for(const q of pool){r-=q[1];if(r<=0)return q}return pool[0]};
   const fitPool=(zone,lw,ld)=>ZONES[zone].filter(([n])=>{const A=ARCH[n];return lw-1>=A.size[0]&&ld-1>=A.size[0]&&!(A.sp.single&&used.has(n))});
-  const inLot=(zone,x0,y0,x1,y1,dcl)=>{const lw=Math.floor(x1-x0),ld=Math.floor(y1-y0),pool=fitPool(zone,lw,ld);
-   for(let t=0;t<5&&pool.length;t++){const e0=wpick(pool),spec=buildSpec(e0[0],lw,ld,dcl);if(!spec){pool.splice(pool.indexOf(e0),1);continue}
-    if(spec.single)used.add(e0[0]);const jx=Math.min(.6,(x1-x0-spec.nx)/2),jz=Math.min(.6,(y1-y0-spec.nz)/2);
-    return makeShaped(spec,(x0+x1)/2+rnd(-jx,jx),(y0+y1)/2+rnd(-jz,jz),0,ctx)}
-   return null};
+  // fill a lot: the first building goes in a random corner, then the two strips left over are filled the same way (smaller types), so blocks end up solid
+  const pickSpec=(zone,lw,ld,dcl)=>{const pool=fitPool(zone,lw,ld);
+   for(let t=0;t<6&&pool.length;t++){const e0=wpick(pool),spec=buildSpec(e0[0],lw,ld,dcl);if(!spec){pool.splice(pool.indexOf(e0),1);continue}if(spec.single)used.add(e0[0]);return spec}return null};
+  const greenery=(x0,y0,x1,y1)=>{if(x1-x0<4||y1-y0<4)return;if(x1-x0>=6&&y1-y0>=6)quadGrid(dp,dc,x0+.5,y0+.5,x1-.5,y1-.5,.045,0x3f9a66,3);
+   const n=Math.min(6,Math.floor((x1-x0)*(y1-y0)/22));for(let i=0;i<n;i++)addProp(pick(['treeA','treeB','treeA','bench','flowerbed','planter']),rnd(x0+1,x1-1),rnd(y0+1,y1-1))};
+  const fillLot=(zone,x0,y0,x1,y1,dcl,depth)=>{const lw=Math.floor(x1-x0),ld=Math.floor(y1-y0);if(lw<7||ld<7){greenery(x0,y0,x1,y1);return}
+   const spec=pickSpec(zone,lw,ld,dcl);if(!spec){greenery(x0,y0,x1,y1);return}
+   const nx=spec.nx,nz=spec.nz,sx=Math.random()<.5,sz=Math.random()<.5,bx0=sx?x0:x1-nx,bz0=sz?y0:y1-nz,G3=1.4;
+   makeShaped(spec,bx0+nx/2,bz0+nz/2,0,ctx);if(depth>=2){return}
+   fillLot(zone==='downtown'||zone==='civic'?'midtown':zone,sx?x0+nx+G3:x0,y0,sx?x1:x1-nx-G3,y1,dcl*.6,depth+1);
+   fillLot(zone==='downtown'||zone==='civic'?'midtown':zone,sx?x0:x1-nx,sz?y0+nz+G3:y0,sx?x0+nx:x1,sz?y1:y1-nz-G3,dcl*.6,depth+1)};
   const zoneOf=(bi,bj)=>{const dd=Math.hypot(bi-NBc,bj-NBc);if(dd<(big?1.2:.5))return big?'downtown':'town';if(dd<(big?1.7:1.2))return big?'midtown':'commercial';return bi===civ[0]&&bj===civ[1]?'civic':'residential'};
   for(let bi=0;bi<gs.NB;bi++)for(let bj=0;bj<gs.NB;bj++){
    const a0=-gs.HC+bi*gs.BP+RW/2+2.2,a1=-gs.HC+(bi+1)*gs.BP-RW/2-2.2,b0=-gs.HC+bj*gs.BP+RW/2+2.2,b1=-gs.HC+(bj+1)*gs.BP-RW/2-2.2,dc0=Math.hypot((a0+a1)/2,(b0+b1)/2)/(gs.HC*1.2),r=Math.random(),zone=zoneOf(bi,bj);
-   if(r<(zone==='civic'||zone==='downtown'?.08:.14)){plazas.push([a0,b0,a1,b1,zone]);quadGrid(dp,dc,a0,b0,a1,b1,.04,0xb7a9cc,3);continue}
+   if(r<(zone==='civic'||zone==='downtown'?.08:.14)){plazas.push([a0,b0,a1,b1,zone]);quadGrid(dp,dc,a0,b0,a1,b1,.04,zone==='downtown'||zone==='civic'||zone==='midtown'?0xb7a9cc:0x3f9a66,3);continue}
    const m=(a0+a1)/2+rnd(-2,2),n=(b0+b1)/2+rnd(-2,2),G2=1.4,q2=Math.random();let lots=[[a0,b0,a1,b1]];
-   const nl=zone==='downtown'?(q2<.6?1:q2<.95?2:4):zone==='civic'?(q2<.6?1:2):zone==='residential'?(q2<.45?1:2):(q2<.45?2:q2<.8?4:1);
+   const nl=zone==='downtown'?(q2<.5?1:2):zone==='civic'?(q2<.6?1:2):(q2<.35?1:q2<.8?2:4);
    if(nl===2){if(Math.random()<.5){lots=[[a0,b0,m-G2,b1],[m+G2,b0,a1,b1]];alleys.push([[m,b0],[m,b1]])}else{lots=[[a0,b0,a1,n-G2],[a0,n+G2,a1,b1]];alleys.push([[a0,n],[a1,n]])}}
    else if(nl===4){lots=[[a0,b0,m-G2,n-G2],[m+G2,b0,a1,n-G2],[a0,n+G2,m-G2,b1],[m+G2,n+G2,a1,b1]];alleys.push([[m,b0],[m,b1]],[[a0,n],[a1,n]])}
-   for(const[x0,y0,x1,y1]of lots){if(!inLot(zone,x0,y0,x1,y1,1-Math.min(dc0,1))){for(let i=0;i<2;i++)addProp(pick(['treeA','treeB','bench','planter']),rnd(x0+1,x1-1),rnd(y0+1,y1-1))}}}
+   for(const[x0,y0,x1,y1]of lots)fillLot(zone,x0,y0,x1,y1,1-Math.min(dc0,1),0)}
   const placed=[],free=(u,v,r,gap)=>roadDist(u,v)>r+RW/2+(gap||2)&&placed.every(o=>Math.hypot(o[0]-u,o[1]-v)>o[2]+r+2)&&!(Math.abs(u)<gs.HC+RW/2+r+1&&Math.abs(v)<gs.HC+RW/2+r+1);
   // between the grid and the ring road: shops and homes, an industrial sector, schools, hospitals, gas stations
   for(let t=0,q=0;t<1800&&q<k.mid;t++){const a=rnd(0,6.283),d=rnd(gs.HC,ringR(a)-RW),u=d*Math.cos(a),v=d*Math.sin(a),ind=Math.abs(((a-k.indA+3*Math.PI)%(2*Math.PI))-Math.PI)<1.05,
@@ -126,12 +132,19 @@ function buildWorld(){
    const rd=roadDist(u,v);if(rd>r+RW/2+7||!free(u,v,r,1.5))continue;placed.push([u,v,r]);q++;
    const sg=nearestSeg(u,v),yaw=Math.atan2(sg[2]-sg[0],sg[3]-sg[1]);makeShaped(spec,u,v,yaw,ctx);houses.push([u,v,r,yaw])}
   const GL=[];for(let i=0;i<=gs.NB;i++)GL.push(-gs.HC+i*gs.BP);
+  // intersections: zebra crossings on every arm, a stop line, and traffic lights on two opposite corners
+  for(let i=0;i<=gs.NB;i++)for(let j=0;j<=gs.NB;j++){const U=GL[i],V=GL[j],edgeI=i===0||i===gs.NB,edgeJ=j===0||j===gs.NB;
+   for(const[du,dv]of[[1,0],[-1,0],[0,1],[0,-1]]){const wu=du!==0;if((wu&&((du>0&&i===gs.NB)||(du<0&&i===0)))||(!wu&&((dv>0&&j===gs.NB)||(dv<0&&j===0))))continue;
+    const off=RW/2+1.7;for(let t=-RW/2+.6;t<=RW/2-.5;t+=1.15){const cu=wu?U+du*off:U+t,cv=wu?V+t:V+dv*off;
+     if(wu)quadGrid(dp,dc,cu-1.15,cv-.3,cu+1.15,cv+.3,.075,0xf4f1fa,3);else quadGrid(dp,dc,cu-.3,cv-1.15,cu+.3,cv+1.15,.075,0xf4f1fa,3)}
+    const sl=RW/2+3.7;if(wu)quadGrid(dp,dc,U+du*sl-.2,V-(du>0?RW/2:0),U+du*sl+.2,V+(du>0?0:RW/2),.075,0xf4f1fa,3);else quadGrid(dp,dc,U-(dv>0?RW/2:0),V+dv*sl-.2,U+(dv>0?0:RW/2),V+dv*sl+.2,.075,0xf4f1fa,3)}
+   if(!(edgeI&&edgeJ)){const o=RW/2+1.5;addProp('tlight',U+o,V+o,Math.atan2(-1,-1));addProp('tlight',U-o,V-o,Math.atan2(1,1))}}
   for(const e of gs.edges){if(!e.pts||angTo(e.wp[0],k.C)>k.rad+30)continue;const pts=subdiv(e.pts,3),gr=e.kind==='grid',off=RW/2+(gr?1:1.1);
    for(const o of along(pts,gr?6.5:9)){const nx=o.tv,ny=-o.tu;
     for(const sd of[-1,1]){if(gr&&GL.some(L=>Math.abs(o.u-L)<RW)&&GL.some(M=>Math.abs(o.v-M)<RW))continue;
      const r=Math.random(),ty=r<.3?'lamp':r<.55?pick(['treeA','treeB']):r<.66?'bench':r<.74?'hydrant':r<.8?'mailbox':r<.86?'busstop':r<.94?'planter':'cone';
      const u=o.u+nx*off*sd,v=o.v+ny*off*sd;if(!gr&&Math.abs(u)<gs.HC+5&&Math.abs(v)<gs.HC+5)continue;
-     addProp(ty,u,v,Math.atan2(o.tu,o.tv)+(sd>0?Math.PI:0)+(ty==='bench'||ty==='busstop'?0:rnd(-.3,.3)))}}}
+     addProp(ty,u,v,Math.atan2(o.tu,o.tv)+(sd>0?Math.PI:0)+(ty==='bench'||ty==='busstop'?0:rnd(-.3,.3)));if(ty==='busstop'&&gr)gs.busStops.push(cmap(u,v,0).normalize().multiplyScalar(R))}}}
   for(const[a,b]of alleys)for(const o of along(line(a,b,2),4)){if(Math.random()<.55)addProp(pick(['dumpster','crates','crates','cone']),o.u+o.tv*rnd(-.6,.6),o.v-o.tu*rnd(-.6,.6),Math.atan2(o.tu,o.tv))}
   for(const[a0,b0,a1,b1,zone]of plazas){const cx=(a0+a1)/2,cz=(b0+b1)/2,sq=zone==='downtown'||zone==='civic';addProp('fountain',cx,cz,0);if(sq){addProp('statue',cx+rnd(8,11),cz,rnd(0,6));addProp('statue',cx-rnd(8,11),cz,rnd(0,6));for(let i=0;i<3;i++)addProp('newsstand',rnd(a0+2,a1-2),rnd(b0+2,b1-2))}else for(let i=0;i<2;i++)addProp('kiosk',rnd(a0+3,a1-3),rnd(b0+3,b1-3));
    for(let i=0;i<(sq?8:14);i++)addProp(pick(sq?['bench','bench','planter','lamp','flowerbed','trashcan']:['treeA','treeB','treeA','treeB','bench','flowerbed','lamp']),rnd(a0+1,a1-1),rnd(b0+1,b1-1))}
@@ -161,7 +174,7 @@ function buildWorld(){
  initProps();
  const dg2=new THREE.BufferGeometry();dg2.setAttribute('position',new THREE.Float32BufferAttribute(dp.slice(dg.attributes.position.array.length),3));
  if(dp.length>dg.attributes.position.array.length){dg2.setAttribute('color',new THREE.Float32BufferAttribute(dc.slice(dg.attributes.color.array.length),3));dg2.computeVertexNormals();{const m2=new THREE.Mesh(dg2,addCracks(TOON({vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}),2));gs.world.add(m2);terrainMeshes.push(m2)}}
- for(let i=0;i<56;i++)makeCar();
+ for(let i=0;i<56;i++)makeCar();for(let i=0;i<8;i++)makeCar('bus');
  P.pos.set(0,GR(new V3(0,R,0)),0);P.vel.set(0,0,0);P.fwd.set(0,0,1);P.face.set(0,0,1);P.dashBuf=0;P.lunge=0;P.bncT=0;P.thruAt=-9;gs.pitch=-.2;gs.snapCam=true;gs.capeReady=false;P.dashT=0;P.boostT=0;P.stage=0;P.spdK=0;P.bank=0;P.dig=null;P.punchT=9;
  $('bossbar').style.display='none';updateObj()}
 export {angTo,buildWorld,cities,rivers};
