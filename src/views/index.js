@@ -1,3 +1,4 @@
+import {makeCivilian} from './civilian.js';
 import {makeJetModel} from './jet.js';
 import {makeRivalModel} from './rival.js';
 import {makeHumanoid} from './soldier.js';
@@ -36,5 +37,5 @@ import {makeTankModel} from './tank.js';
 // m.torso, m.armorM, hero.head is an error (see eslint.config.js).
 
 function createView(type,d){
- return type==='rival'?makeRivalModel():type==='armor'?makeTankModel():type==='jet'?makeJetModel():makeHumanoid(d,type)}
+ return type==='rival'?makeRivalModel():type==='armor'?makeTankModel():type==='jet'?makeJetModel():type==='civilian'?makeCivilian(d):makeHumanoid(d,type)}
 export {createView};

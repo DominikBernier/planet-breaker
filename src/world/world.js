@@ -7,7 +7,8 @@ import {CH,DUST} from '../fx/debris.js';
 import {THREE} from '../lib/three.js';
 import {updateObj} from '../ui/hud.js';
 import {SPLATS,TRAILS,crackRadius} from '../views/fx-models.js';
-import {cellCount,makeBuilding} from './buildings.js';
+import {ARCH,ZONES,buildSpec} from './archetypes.js';
+import {makeShaped,toWorld} from './buildings.js';
 import {DANGER,makeCar} from './cars.js';
 import {addPropW,footRelief,lmBuild,lmSites} from './landmarks.js';
 import {cinv,cmap,quadGrid} from './mapping.js';
@@ -16,6 +17,9 @@ import {along,along3,cityRoads,disc3,line,linkEdge,nearestSeg,ribbon3,ringR,road
 import {FUR,GDX,GDY,GDZ,GR,HH,HMAP,HMASK,HW,craters,hAt,makeRock,maskAt,stamp,terrainMeshes} from './terrain.js';
 import {initWater} from './water.js';
 // ---------- world
+// city sizes (metres): nb x nb blocks of bp, a ring road at ring, houses out to outr. side/mid/houses: how many side streets, mid-size buildings and houses
+const BIGC={nb:4,bp:40,ring:132,outr:172,side:10,mid:58,houses:80},TOWNC={nb:3,bp:36,ring:94,outr:124,side:6,mid:26,houses:36};
+const _wv=new V3(),_wv2=new V3();
 const CNAMES=['Metro','Coralton','Vesper Reach','Lumen Bay'];let cities=[],rivers=[],forests=[];
 function useCity(k){C.copy(k.C);E1.copy(k.E1);E2.copy(k.E2);gs.NB=k.nb;gs.BP=k.bp;gs.HC=gs.NB*gs.BP/2;gs.RING=k.ring;gs.OUTR=k.outr;gs.ringPh=k.ph;gs.segs=k.segs}
 const angTo=(a,b)=>Math.acos(clamp(a.clone().normalize().dot(b.clone().normalize()),-1,1))*R;
@@ -25,8 +29,8 @@ function buildWorld(){
  gs.nodes=[];gs.edges=[];gs.bridges=[];rivers=[];forests=[];
  for(const c of CH)c.life=0;for(const d of DUST)d.m.visible=false;
  // --- cities: the big Metro next to where you start, three towns spread over the far side of the planet
- const sa=(150+24)/R,C0=new V3(0,Math.cos(sa),Math.sin(sa)),A=C0.clone().negate(),U=perp(A),W=new V3().crossVectors(A,U),az=rnd(0,6.28);
- const mk=(c,big,name)=>{const e1=perp(c);return{name,C:c.clone(),E1:e1,E2:new V3().crossVectors(c,e1),nb:big?3:2,bp:big?40:38,ring:big?108:76,outr:big?150:98,side:big?8:5,mid:big?36:18,houses:big?80:36,big,ph:[rnd(0,6),rnd(0,6)],segs:[],exits:[]}};
+ const sa=(BIGC.outr+24)/R,C0=new V3(0,Math.cos(sa),Math.sin(sa)),A=C0.clone().negate(),U=perp(A),W=new V3().crossVectors(A,U),az=rnd(0,6.28);
+ const mk=(c,big,name)=>{const e1=perp(c);return{name,C:c.clone(),E1:e1,E2:new V3().crossVectors(c,e1),...(big?BIGC:TOWNC),big,ph:[rnd(0,6),rnd(0,6)],segs:[],exits:[]}};
  cities=[mk(C0,true,CNAMES[0])];cities[0].E1=new V3(1,0,0);cities[0].E2=new V3().crossVectors(C0,cities[0].E1);
  for(let i=0;i<3;i++){const a=az+i*2.094+rnd(-.15,.15),d=A.clone().multiplyScalar(Math.cos(1.05)).addScaledVector(U,Math.cos(a)*Math.sin(1.05)).addScaledVector(W,Math.sin(a)*Math.sin(1.05)).normalize();cities.push(mk(d,false,CNAMES[i+1]))}
  for(const k of cities)k.rad=k.outr+14;
@@ -50,7 +54,7 @@ function buildWorld(){
  const inCity=(p,m)=>cities.some(k=>angTo(p,k.C)<k.rad+(m||0));
  const nearHw=(p,d)=>hwPts.some(q=>q.distanceToSquared(p)<d*d);
  // --- rivers: meander across the open land, steering away from cities
- for(let r=0;r<4;r++){let p=null;for(let t=0;t<200&&!p;t++){const q=rndDir().multiplyScalar(R);if(!inCity(q,30))p=q}if(!p)continue;
+ for(let r=0;r<5;r++){let p=null;for(let t=0;t<200&&!p;t++){const q=rndDir().multiplyScalar(R);if(!inCity(q,30))p=q}if(!p)continue;
   let h=perp(p.clone().normalize()).applyAxisAngle(p.clone().normalize(),rnd(0,6.28)),wpr=[p.clone()],w=rnd(9,13);
   for(let s=0;s<140;s++){const up=p.clone().normalize();h.addScaledVector(up,-h.dot(up)).normalize();let turn=rnd(-.12,.12);
    for(const k of cities){const d=angTo(p,k.C);if(d<k.rad+40){const away=p.clone().normalize().sub(k.C).normalize();turn+=Math.sign(h.clone().cross(up).dot(away))*-.18}}
@@ -60,7 +64,7 @@ function buildWorld(){
  HMAP.fill(0);HMASK.fill(0);FUR.fill(0);
  for(let i=0;i<HW*HH;i++){const x=GDX[i],y=GDY[i],z=GDZ[i];HMAP[i]=(Math.sin(x*5.1+y*2)*Math.sin(z*4.3+1)+Math.sin(x*11+z*9)*.35)*.9}
  const peaks=[];
- for(let m=0;m<16;m++){let p=null;for(let t=0;t<300&&!p;t++){const q=rndDir().multiplyScalar(R);if(!inCity(q,40)&&!nearHw(q,34)&&q.distanceTo(new V3(0,R,0))>45&&rivers.every(rv=>rv.wp.every(w=>w.distanceToSquared(q)>26*26)))p=q}if(!p)continue;
+ for(let m=0;m<22;m++){let p=null;for(let t=0;t<300&&!p;t++){const q=rndDir().multiplyScalar(R);if(!inCity(q,40)&&!nearHw(q,34)&&q.distanceTo(new V3(0,R,0))>45&&rivers.every(rv=>rv.wp.every(w=>w.distanceToSquared(q)>26*26)))p=q}if(!p)continue;
   let h=perp(p.clone().normalize()).applyAxisAngle(p.clone().normalize(),rnd(0,6.28));const np=ri(3,7);
   for(let k=0;k<np;k++){const up=p.clone().normalize();h.addScaledVector(up,-h.dot(up)).normalize().applyAxisAngle(up,rnd(-.5,.5));
    const pk=p.clone();if(!inCity(pk,30)&&!nearHw(pk,26))peaks.push({p:pk,h:rnd(9,24),r:rnd(15,25)});p=p.clone().addScaledVector(h,rnd(9,14)).setLength(R)}}
@@ -69,7 +73,7 @@ function buildWorld(){
  for(const p of hwPts)stamp(p,14/R,(i,d)=>{const f=clamp((d-RW/2-2)/8,0,1);HMAP[i]*=f});
  lmSites(inCity,nearHw);
  // --- forests (marked before rivers so banks win)
- for(let f=0;f<24;f++){let c=null;for(let t=0;t<200&&!c;t++){const q=rndDir().multiplyScalar(R);if(!inCity(q,12)&&!nearHw(q,14)&&hAt(q)<3)c=q}if(c){const fr=rnd(14,24);forests.push({c,r:fr});stamp(c,fr/R,(i,d)=>{if(!HMASK[i])HMASK[i]=2})}}
+ for(let f=0;f<34;f++){let c=null;for(let t=0;t<200&&!c;t++){const q=rndDir().multiplyScalar(R);if(!inCity(q,12)&&!nearHw(q,14)&&hAt(q)<3)c=q}if(c){const fr=rnd(14,24);forests.push({c,r:fr});stamp(c,fr/R,(i,d)=>{if(!HMASK[i])HMASK[i]=2})}}
  for(const rv of rivers)for(const p of along3(rv.wp,1.5))stamp(p,(rv.w/2+5)/R,(i,d)=>{const f=d<rv.w/2-.5?-3.2:-3.2+(d-rv.w/2+.5)/5.5*4.2;if(f<HMAP[i])HMAP[i]=f;HMASK[i]=1});
  // --- bridges wherever a highway crosses a river
  for(const e of hw){let span=null;const flush=()=>{if(span&&span.length>1){const wp=span;const c=wp[Math.floor(wp.length/2)].clone();gs.bridges.push({wp,c,r2:(wp[0].distanceTo(wp[wp.length-1])/2+8)**2})}span=null};
@@ -90,24 +94,37 @@ function buildWorld(){
  // --- buildings and props per city
  for(const k of cities){useCity(k);
   for(const e of hw)for(const q of e.wp)if(angTo(q,k.C)<k.rad+20){const a=cinv(q);gs.segs.push([a[0],a[1],a[0]+.01,a[1]])}
-  const big=k.big,plazas=[],alleys=[];
+  const big=k.big,plazas=[],alleys=[],used=new Set(),NBc=(gs.NB-1)/2,civ=[ri(0,1)?0:gs.NB-1,ri(0,1)?0:gs.NB-1];k.indA=rnd(0,6.28);
+  // what a block is for: a downtown core, shops and entertainment around it, one civic block, homes in the corners
+  const ctx={near:RW/2+9,sd:(b,x,y,z)=>{toWorld(b,_wv.set(x,y,z),_wv2);const q=cinv(_wv2);return roadDist(q[0],q[1])}};
+  const wpick=pool=>{let r=Math.random()*pool.reduce((s0,e0)=>s0+e0[1],0);for(const q of pool){r-=q[1];if(r<=0)return q}return pool[0]};
+  const fitPool=(zone,lw,ld)=>ZONES[zone].filter(([n])=>{const A=ARCH[n];return lw-1>=A.size[0]&&ld-1>=A.size[0]&&!(A.sp.single&&used.has(n))});
+  const inLot=(zone,x0,y0,x1,y1,dcl)=>{const lw=Math.floor(x1-x0),ld=Math.floor(y1-y0),pool=fitPool(zone,lw,ld);
+   for(let t=0;t<5&&pool.length;t++){const e0=wpick(pool),spec=buildSpec(e0[0],lw,ld,dcl);if(!spec){pool.splice(pool.indexOf(e0),1);continue}
+    if(spec.single)used.add(e0[0]);const jx=Math.min(.6,(x1-x0-spec.nx)/2),jz=Math.min(.6,(y1-y0-spec.nz)/2);
+    return makeShaped(spec,(x0+x1)/2+rnd(-jx,jx),(y0+y1)/2+rnd(-jz,jz),0,ctx)}
+   return null};
+  const zoneOf=(bi,bj)=>{const dd=Math.hypot(bi-NBc,bj-NBc);if(dd<(big?1.2:.5))return big?'downtown':'town';if(dd<(big?1.7:1.2))return big?'midtown':'commercial';return bi===civ[0]&&bj===civ[1]?'civic':'residential'};
   for(let bi=0;bi<gs.NB;bi++)for(let bj=0;bj<gs.NB;bj++){
-   const a0=-gs.HC+bi*gs.BP+RW/2+2.2,a1=-gs.HC+(bi+1)*gs.BP-RW/2-2.2,b0=-gs.HC+bj*gs.BP+RW/2+2.2,b1=-gs.HC+(bj+1)*gs.BP-RW/2-2.2,dc0=Math.hypot((a0+a1)/2,(b0+b1)/2)/(gs.HC*1.2),r=Math.random();
-   if(r<.14){plazas.push([a0,b0,a1,b1]);quadGrid(dp,dc,a0,b0,a1,b1,.04,0xb7a9cc,3);continue}
-   const m=(a0+a1)/2+rnd(-2,2),n=(b0+b1)/2+rnd(-2,2),G2=1.4;let lots=[[a0,b0,a1,b1]];
-   if(r>=.38&&r<.72){if(Math.random()<.5){lots=[[a0,b0,m-G2,b1],[m+G2,b0,a1,b1]];alleys.push([[m,b0],[m,b1]])}else{lots=[[a0,b0,a1,n-G2],[a0,n+G2,a1,b1]];alleys.push([[a0,n],[a1,n]])}}
-   else if(r>=.72){lots=[[a0,b0,m-G2,n-G2],[m+G2,b0,a1,n-G2],[a0,n+G2,m-G2,b1],[m+G2,n+G2,a1,b1]];alleys.push([[m,b0],[m,b1]],[[a0,n],[a1,n]])}
-   for(const[x0,y0,x1,y1]of lots){let nx=Math.min(22,Math.floor((x1-x0)/S)),nz=Math.min(22,Math.floor((y1-y0)/S));nx-=ri(0,2);nz-=ri(0,2);if(nx<5||nz<5)continue;
-    let ny=big?Math.round(rnd(22,30)+(1-Math.min(dc0,1))*rnd(10,36)):Math.round(rnd(14,24)+(1-Math.min(dc0,1))*rnd(4,16));while(cellCount(nx,ny,nz)>(big?5600:3600))ny--;
-    makeBuilding((x0+x1)/2+rnd(-.6,.6),(y0+y1)/2+rnd(-.6,.6),nx,ny,nz)}}
+   const a0=-gs.HC+bi*gs.BP+RW/2+2.2,a1=-gs.HC+(bi+1)*gs.BP-RW/2-2.2,b0=-gs.HC+bj*gs.BP+RW/2+2.2,b1=-gs.HC+(bj+1)*gs.BP-RW/2-2.2,dc0=Math.hypot((a0+a1)/2,(b0+b1)/2)/(gs.HC*1.2),r=Math.random(),zone=zoneOf(bi,bj);
+   if(r<(zone==='civic'||zone==='downtown'?.08:.14)){plazas.push([a0,b0,a1,b1,zone]);quadGrid(dp,dc,a0,b0,a1,b1,.04,0xb7a9cc,3);continue}
+   const m=(a0+a1)/2+rnd(-2,2),n=(b0+b1)/2+rnd(-2,2),G2=1.4,q2=Math.random();let lots=[[a0,b0,a1,b1]];
+   const nl=zone==='downtown'?(q2<.6?1:q2<.95?2:4):zone==='civic'?(q2<.6?1:2):zone==='residential'?(q2<.45?1:2):(q2<.45?2:q2<.8?4:1);
+   if(nl===2){if(Math.random()<.5){lots=[[a0,b0,m-G2,b1],[m+G2,b0,a1,b1]];alleys.push([[m,b0],[m,b1]])}else{lots=[[a0,b0,a1,n-G2],[a0,n+G2,a1,b1]];alleys.push([[a0,n],[a1,n]])}}
+   else if(nl===4){lots=[[a0,b0,m-G2,n-G2],[m+G2,b0,a1,n-G2],[a0,n+G2,m-G2,b1],[m+G2,n+G2,a1,b1]];alleys.push([[m,b0],[m,b1]],[[a0,n],[a1,n]])}
+   for(const[x0,y0,x1,y1]of lots){if(!inLot(zone,x0,y0,x1,y1,1-Math.min(dc0,1))){for(let i=0;i<2;i++)addProp(pick(['treeA','treeB','bench','planter']),rnd(x0+1,x1-1),rnd(y0+1,y1-1))}}}
   const placed=[],free=(u,v,r,gap)=>roadDist(u,v)>r+RW/2+(gap||2)&&placed.every(o=>Math.hypot(o[0]-u,o[1]-v)>o[2]+r+2)&&!(Math.abs(u)<gs.HC+RW/2+r+1&&Math.abs(v)<gs.HC+RW/2+r+1);
-  for(let t=0,q=0;t<900&&q<k.mid;t++){const a=rnd(0,6.283),d=rnd(gs.HC,ringR(a)-RW),u=d*Math.cos(a),v=d*Math.sin(a),nx=ri(8,big?16:13),nz=ri(8,big?16:13),r=.5*Math.hypot(nx,nz);
-   if(Math.hypot(u,v)+r>ringR(a)-RW/2-2||!free(u,v,r))continue;placed.push([u,v,r]);q++;
-   let ny=ri(11,big?32:22);while(cellCount(nx,ny,nz)>3600)ny--;makeBuilding(u,v,nx,ny,nz,Math.atan2(u,v)+rnd(-.35,.35))}
+  // between the grid and the ring road: shops and homes, an industrial sector, schools, hospitals, gas stations
+  for(let t=0,q=0;t<1800&&q<k.mid;t++){const a=rnd(0,6.283),d=rnd(gs.HC,ringR(a)-RW),u=d*Math.cos(a),v=d*Math.sin(a),ind=Math.abs(((a-k.indA+3*Math.PI)%(2*Math.PI))-Math.PI)<1.05,
+    zone=ind?'industrial':big?'ring':'townRing',pool=ZONES[zone].filter(([nm])=>!(ARCH[nm].sp.single&&used.has(nm)));if(!pool.length)continue;
+   const e0=wpick(pool),A0=ARCH[e0[0]],spec=buildSpec(e0[0],ri(A0.size[0],A0.size[1])+1,ri(A0.size[0],A0.size[1])+1,0);if(!spec)continue;
+   const r=.5*Math.hypot(spec.nx,spec.nz),rd=roadDist(u,v);
+   if(Math.hypot(u,v)+r>ringR(a)-RW/2-2||rd>r+RW/2+9||!free(u,v,r))continue;
+   placed.push([u,v,r]);q++;if(spec.single)used.add(e0[0]);const sg=nearestSeg(u,v);makeShaped(spec,u,v,Math.atan2(sg[2]-sg[0],sg[3]-sg[1]),ctx)}
   const houses=[];
-  for(let t=0,q=0;t<2500&&q<k.houses;t++){const a=rnd(0,6.283),d=rnd(gs.RING+8,gs.OUTR+12),u=d*Math.cos(a),v=d*Math.sin(a),nx=ri(6,9),nz=ri(6,9),r=.5*Math.hypot(nx,nz);
+  for(let t=0,q=0;t<3000&&q<k.houses;t++){const a=rnd(0,6.283),d=rnd(gs.RING+8,gs.OUTR+12),u=d*Math.cos(a),v=d*Math.sin(a),spec=buildSpec('house',9,9,0),r=.5*Math.hypot(spec.nx,spec.nz);
    const rd=roadDist(u,v);if(rd>r+RW/2+7||!free(u,v,r,1.5))continue;placed.push([u,v,r]);q++;
-   const sg=nearestSeg(u,v),yaw=Math.atan2(sg[2]-sg[0],sg[3]-sg[1]);makeBuilding(u,v,nx,ri(6,10),nz,yaw,true);houses.push([u,v,r,yaw])}
+   const sg=nearestSeg(u,v),yaw=Math.atan2(sg[2]-sg[0],sg[3]-sg[1]);makeShaped(spec,u,v,yaw,ctx);houses.push([u,v,r,yaw])}
   const GL=[];for(let i=0;i<=gs.NB;i++)GL.push(-gs.HC+i*gs.BP);
   for(const e of gs.edges){if(!e.pts||angTo(e.wp[0],k.C)>k.rad+30)continue;const pts=subdiv(e.pts,3),gr=e.kind==='grid',off=RW/2+(gr?1:1.1);
    for(const o of along(pts,gr?6.5:9)){const nx=o.tv,ny=-o.tu;
@@ -116,7 +133,8 @@ function buildWorld(){
      const u=o.u+nx*off*sd,v=o.v+ny*off*sd;if(!gr&&Math.abs(u)<gs.HC+5&&Math.abs(v)<gs.HC+5)continue;
      addProp(ty,u,v,Math.atan2(o.tu,o.tv)+(sd>0?Math.PI:0)+(ty==='bench'||ty==='busstop'?0:rnd(-.3,.3)))}}}
   for(const[a,b]of alleys)for(const o of along(line(a,b,2),4)){if(Math.random()<.55)addProp(pick(['dumpster','crates','crates','cone']),o.u+o.tv*rnd(-.6,.6),o.v-o.tu*rnd(-.6,.6),Math.atan2(o.tu,o.tv))}
-  for(const[a0,b0,a1,b1]of plazas){for(let i=0;i<3;i++)addProp('kiosk',rnd(a0+2,a1-2),rnd(b0+2,b1-2));for(let i=0;i<5;i++)addProp(pick(['bench','planter','treeA','treeB','lamp']),rnd(a0+1,a1-1),rnd(b0+1,b1-1))}
+  for(const[a0,b0,a1,b1,zone]of plazas){const cx=(a0+a1)/2,cz=(b0+b1)/2,sq=zone==='downtown'||zone==='civic';addProp('fountain',cx,cz,0);if(sq){addProp('statue',cx+rnd(8,11),cz,rnd(0,6));addProp('statue',cx-rnd(8,11),cz,rnd(0,6));for(let i=0;i<3;i++)addProp('newsstand',rnd(a0+2,a1-2),rnd(b0+2,b1-2))}else for(let i=0;i<2;i++)addProp('kiosk',rnd(a0+3,a1-3),rnd(b0+3,b1-3));
+   for(let i=0;i<(sq?8:14);i++)addProp(pick(sq?['bench','bench','planter','lamp','flowerbed','trashcan']:['treeA','treeB','treeA','treeB','bench','flowerbed','lamp']),rnd(a0+1,a1-1),rnd(b0+1,b1-1))}
   for(const[u,v,r,yaw]of houses){for(let i=0;i<3;i++){const a=rnd(0,6.28),d=r+rnd(1.5,3.5);addProp(pick(['treeA','treeB']),u+Math.cos(a)*d,v+Math.sin(a)*d)}
    addProp('mailbox',u+Math.sin(yaw)*(r+1.6),v+Math.cos(yaw)*(r+1.6),yaw)}}
  lmBuild();
@@ -138,7 +156,7 @@ function buildWorld(){
  const wild=(q,road)=>!inCity(q,4)&&!nearHw(q,road||8)&&maskAt(q)!==1&&gs.LMS.every(s=>s.q.distanceTo(q)>s.r+5);
  for(const f of forests){const up=f.c.clone().normalize(),ax=perp(up);for(let i=0;i<Math.round(f.r*2.2);i++){const q=f.c.clone().applyAxisAngle(ax.clone().applyAxisAngle(up,rnd(0,6.28)),Math.sqrt(Math.random())*f.r/R);
   if(wild(q)&&hAt(q)<4)addPropW(pick(['treeA','treeB']),q)}}
- for(let i=0;i<420;i++){const d=rndDir().multiplyScalar(R);if(!wild(d)||d.distanceTo(new V3(0,R,0))<8)continue;const h=hAt(d);if(h>6){if(Math.random()<.35)makeRock(d.clone().normalize())}else if(Math.random()<.7)addPropW(pick(['treeA','treeB']),d)}
+ for(let i=0;i<640;i++){const d=rndDir().multiplyScalar(R);if(!wild(d)||d.distanceTo(new V3(0,R,0))<8)continue;const h=hAt(d);if(h>6){if(Math.random()<.35)makeRock(d.clone().normalize())}else if(Math.random()<.7)addPropW(pick(['treeA','treeB']),d)}
  for(const e of hw)for(const q of along3(e.wp,14)){if(inCity(q,2))continue;const up=q.clone().normalize(),s=perp(up);addPropW('lamp',q.clone().addScaledVector(s,RW/2+1.2))}
  initProps();
  const dg2=new THREE.BufferGeometry();dg2.setAttribute('position',new THREE.Float32BufferAttribute(dp.slice(dg.attributes.position.array.length),3));

@@ -6,7 +6,8 @@ import {THREE} from '../lib/three.js';
 // SZ: size of the hero and of everyone on foot against the world (1 = 2.5 m tall hero). Model scale, body offsets,
 // collision and camera distance all follow it; speeds are tuned to match in core/tuning.js
 const SZ=.7;
-const R=150,S=1,G=30,SINK=.3,RW=7,GOAL=10,FLOOR=5;gs.NB=3;gs.BP=40;gs.HC=gs.NB*gs.BP/2;
+// R: planet radius. It was 150; 188 is 25% more room (56% more surface) for the bigger, more detailed cities
+const R=188,S=1,G=30,SINK=.3,RW=7,GOAL=10,FLOOR=5;gs.NB=4;gs.BP=40;gs.HC=gs.NB*gs.BP/2;
 const FAC=[0xd9739a,0x8c7ad8,0x45ab9b,0xe0a35a,0x5a8fd6,0xc95b72,0x78b85e,0xdc8556,0xa98ad6,0x4fb6c0];
 const CARC=[0xd64545,0x3d7bd9,0xf2c14e,0xeeeeee,0x2b2b2b,0x4caf7a,0xff8a3c];
 const BOXG=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(.5,.5,1,8),ICO=new THREE.IcosahedronGeometry(1,1),

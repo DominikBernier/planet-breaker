@@ -32,7 +32,7 @@ void main(){
   vec3 g2=floor(dir*130.),f2=fract(dir*130.)-.5;float h2=h1(dot(g2,vec3(41.3,17.9,93.1)));st+=step(.9975,h2)*smoothstep(.45,.0,length(f2))*1.4;
   float nb=pow(max(0.,.5+.5*sin(dir.x*2.3+dir.y*3.1+1.)*sin(dir.z*2.7-dir.y*1.3)),3.);
   vec3 spc=vec3(.015,.01,.045)+vec3(.32,.07,.38)*nb*.55+vec3(.05,.2,.35)*pow(max(0.,sin(dir.y*2.1-dir.x*1.7+2.)),4.)*.35;
-  float gl=step(0.,tca)*exp(-max(hh-151.,0.)/11.)*smoothstep(130.,151.,hh);
+  float gl=step(0.,tca)*exp(-max(hh-${(R+1).toFixed(1)},0.)/11.)*smoothstep(${(R-20).toFixed(1)},${(R+1).toFixed(1)},hh);
   spc+=st*vec3(1.,.95,.9)*(1.-clamp(gl*2.,0.,1.))+atmC*gl*1.25+vec3(1.,.9,.75)*(pow(sd,60.)*.5+smoothstep(.9992,.9996,sd)*1.5);
   sky=mix(sky,spc,space);}
  if(d>=.99999){vec4 c4=texture2D(tC,vUv);col=c4.rgb+sky*(1.-clamp(c4.a,0.,1.));}else{
@@ -41,7 +41,7 @@ void main(){
   float f=clamp((L-25.)/330.,0.,1.);f=f*(2.-f)*.82;f*=1.-smoothstep(650.,950.,L)*.5;
   col=mix(col,vec3(.1,.03,.16),smoothstep(.02,.07,e)*.95*(1.-f));
   f*=1.-space;col=mix(col,mix(vec3(.5,.66,.88),sky,.5),f*.8);
-  col=mix(col,atmC*1.1,space*smoothstep(95.,151.,hh)*.55*(.4+.6*lit));}
+  col=mix(col,atmC*1.1,space*smoothstep(${(R-55).toFixed(1)},${(R+1).toFixed(1)},hh)*.55*(.4+.6*lit));}
  col=mix(col,col*(atmoC*.7+.45)+atmoC*.07,atmo*.55);
  float lum=dot(col,vec3(.299,.587,.114));col=mix(vec3(lum),col,1.32);
  col=mix(col*vec3(.86,.8,1.08),col,smoothstep(.12,.65,lum));

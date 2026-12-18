@@ -1,5 +1,5 @@
 import {sfx} from '../audio/sound.js';
-import {CELLG,COREM,FAC,FLOOR,GOAL,R,S,SHELL,SINK} from '../core/constants.js';
+import {CELLG,COREM,FAC,FLOOR,GOAL,R,S,SINK} from '../core/constants.js';
 import {dirty,gs} from '../core/state.js';
 import {Q4,V3,ZERO,_c,_m,_o,_v,basis,clamp,pick,rnd,rndDir} from '../core/util.js';
 import {spawnBoss} from '../enemies/spawn.js';
@@ -7,37 +7,46 @@ import {chunk} from '../fx/debris.js';
 import {THREE} from '../lib/three.js';
 import {spawnOrb} from '../powers/items.js';
 import {toast,updateObj} from '../ui/hud.js';
+import {facade} from '../views/facades.js';
 import {addDanger} from './cars.js';
 import {cmap} from './mapping.js';
+import {dress,dropAnchor,ensureInterior,killNear} from './decor.js';
 import {makePiece} from './pieces.js';
 // ---------- buildings: hollow grids of small cells (walls + floor slabs) you can carve
 const idx=(b,i,j,k)=>i+b.nx*(k+b.nz*j);
 function lcell(b,c,o){const i=c%b.nx,k=Math.floor(c/b.nx)%b.nz,j=Math.floor(c/(b.nx*b.nz));return o.set((i-(b.nx-1)/2)*S,j*S+S/2,(k-(b.nz-1)/2)*S)}
 const toLocal=(b,p,o)=>o.copy(p).sub(b.O).applyQuaternion(b.qi),toWorld=(b,l,o)=>o.copy(l).applyQuaternion(b.q).add(b.O);
 const cellCount=(nx,ny,nz)=>ny*(2*nx+2*nz-4)+Math.ceil(ny/FLOOR)*(nx-2)*(nz-2);
-function makeBuilding(u,v,nx,ny,nz,yaw,house){
- const up=cmap(u,v,0).normalize(),fw=cmap(u,v+1,0).sub(cmap(u,v,0)).normalize().applyAxisAngle(up,yaw||0),n=nx*ny*nz;
+// a building from a spec (see archetypes.js): hm is the height, in storeys, of every column of the footprint
+function makeShaped(S0,u,v,yaw,ctx){
+ const{nx,nz,hm}=S0,house=!!S0.house;let Hm=0;for(const x of hm)if(x>Hm)Hm=x;
+ const roofRows=house?2:0,ny=Hm*FLOOR+1+roofRows,n=nx*ny*nz;
+ const up=cmap(u,v,0).normalize(),fw=cmap(u,v+1,0).sub(cmap(u,v,0)).normalize().applyAxisAngle(up,yaw||0);
  const b={nx,ny,nz,n,occ:new Uint8Array(n),occ0:null,core:new Uint8Array(n),dmg:new Uint8Array(n),iid:new Int32Array(n),col:new Uint32Array(n),slab:new Uint8Array(ny),band0:[],
-  O:up.clone().multiplyScalar(R-SINK),q:new Q4(),qi:new Q4(),up,alive:0,total:0,dead:false,sniper:null,g:new THREE.Group()};
+  O:up.clone().multiplyScalar(R-SINK),q:new Q4(),qi:new Q4(),up,alive:0,total:0,dead:false,sniper:null,g:new THREE.Group(),hm,H:Hm,house,tint:S0.tint,arch:S0.name,stilts:false,colTop:new Int16Array(nx*nz).fill(-1)};
  basis(up,fw,b.q);b.qi.copy(b.q).invert();b.g.position.copy(b.O);b.g.quaternion.copy(b.q);
- const st=Math.random(),sb=!house&&ny>20&&nx>=9&&nz>=9&&st<.4?Math.floor(ny*rnd(.5,.7)/FLOOR)*FLOOR:999,stilts=!house&&st>.78&&ny>12;
- for(let j=0;j<ny;j++)b.slab[j]=j===0||j===ny-1||j%FLOOR===0?1:0;
- for(let j=0;j<ny;j++){const ins=house?Math.max(0,j-(ny-3)):j>sb?2:0,x0=ins,x1=nx-1-ins,z0=ins,z1=nz-1-ins,bi=Math.floor(j/FLOOR);if(b.band0[bi]===undefined)b.band0[bi]=0;
-  for(let k=z0;k<=z1;k++)for(let i=x0;i<=x1;i++){const edge=i===x0||i===x1||k===z0||k===z1;let on=b.slab[j]||edge;
-   if(on&&!b.slab[j]&&stilts&&j<FLOOR)on=((i===x0||i===x1)&&(k-z0)%3===0)||((k===z0||k===z1)&&(i-x0)%3===0);
-   if(!on)continue;const c=idx(b,i,j,k);b.occ[c]=1;b.alive++;b.core[c]=edge?0:1;if(!b.slab[j])b.band0[bi]++}}
+ for(let j=0;j<ny;j++)b.slab[j]=j%FLOOR===0||j===ny-1||j>Hm*FLOOR?1:0;
+ const Hc=(i,k)=>i<0||k<0||i>=nx||k>=nz?0:hm[i+nx*k];
+ for(let j=0;j<ny;j++){const bi=Math.floor(j/FLOOR);if(b.band0[bi]===undefined)b.band0[bi]=0;
+  for(let k=0;k<nz;k++)for(let i=0;i<nx;i++){const h=Hc(i,k);if(!h)continue;const top=h*FLOOR;let on=false,edge=false;
+   if(j<=top){edge=Hc(i-1,k)*FLOOR<j||Hc(i+1,k)*FLOOR<j||Hc(i,k-1)*FLOOR<j||Hc(i,k+1)*FLOOR<j;on=j%FLOOR===0||edge}
+   else if(house){const ins=j-top;on=ins<=2&&i>=ins&&k>=ins&&i<=nx-1-ins&&k<=nz-1-ins;edge=true}
+   if(!on)continue;const c=idx(b,i,j,k);b.occ[c]=1;b.alive++;b.core[c]=edge?0:1;if(!b.slab[j])b.band0[bi]++;if(j>b.colTop[i+nx*k])b.colTop[i+nx*k]=j}}
  b.total=b.alive;b.occ0=b.occ.slice();
- const fc=new THREE.Color(pick(FAC)),rc=new THREE.Color(pick([0xb0507a,0x6f5aa8,0x3f8f8a,0xc0705a])),ti=house?0:Math.floor(Math.random()*3);let ns=0,nc=0;
- for(let c=0;c<n;c++){if(!b.occ[c])continue;const j=Math.floor(c/(nx*nz));b.iid[c]=b.core[c]?nc++:ns++;
-  if(house&&j>=ny-2&&j>0)_c.copy(rc);else _c.copy(fc).multiplyScalar(b.core[c]?(j===ny-1?.62:.5):1);b.col[c]=_c.getHex()}
- b.shell=new THREE.InstancedMesh(CELLG,SHELL[ti],Math.max(ns,1));b.coreM=new THREE.InstancedMesh(CELLG,COREM,Math.max(nc,1));
+ const fc=new THREE.Color(S0.tint),rc=new THREE.Color(S0.rc||0xb0507a);let ns=0,nc=0;
+ for(let c=0;c<n;c++){if(!b.occ[c])continue;const j=Math.floor(c/(nx*nz)),col=c%(nx*nz),isRoof=j===b.colTop[col],i=c%nx,k=Math.floor(c/nx)%nz;b.iid[c]=b.core[c]?nc++:ns++;
+  if(house&&j>Hm*FLOOR)_c.copy(rc);else _c.copy(fc).multiplyScalar(b.core[c]?(isRoof?.62:.5):j===0?.8:isRoof?.84:1);
+  if(!b.core[c]&&((i*7+k*3+j)%11===0))_c.multiplyScalar(.97);b.col[c]=_c.getHex()}
+ b.shell=new THREE.InstancedMesh(CELLG,facade(S0.up,S0.gr),Math.max(ns,1));b.coreM=new THREE.InstancedMesh(CELLG,COREM,Math.max(nc,1));
  for(const m of[b.shell,b.coreM]){m.frustumCulled=false;m.setMatrixAt(0,ZERO);m.setColorAt(0,_c.set(0xffffff))}
  for(let c=0;c<n;c++){if(!b.occ[c])continue;const m=b.core[c]?b.coreM:b.shell;lcell(b,c,_v);_m.makeScale(S,S,S).setPosition(_v);m.setMatrixAt(b.iid[c],_m);m.setColorAt(b.iid[c],_c.set(b.col[c]))}
- b.g.add(b.shell,b.coreM);gs.world.add(b.g);
+ b.g.add(b.shell,b.coreM);gs.world.add(b.g);b.g.updateMatrixWorld(true);
  b.mid=toWorld(b,new V3(0,ny*S/2,0),new V3());b.br=.5*S*Math.hypot(nx,ny,nz)+.6;
- gs.buildings.push(b)}
+ gs.buildings.push(b);if(ctx)dress(b,S0.sp,ctx);return b}
+function makeBuilding(u,v,nx,ny,nz,yaw,house){ // the plain box, kept for anything that just needs a building
+ const st=Math.max(1,Math.round((ny-1)/FLOOR));return makeShaped({name:'box',nx,nz,hm:new Uint8Array(nx*nz).fill(st),house,up:'glassGrid',gr:'plain',tint:pick(FAC),sp:{}},u,v,yaw,null)}
 function removeCell(b,c,deb,dir,spd){
- if(!b.occ[c])return;b.occ[c]=0;b.alive--;const m=b.core[c]?b.coreM:b.shell;m.setMatrixAt(b.iid[c],ZERO);m.instanceMatrix.needsUpdate=true;
+ if(!b.occ[c])return;if(b.int===undefined&&b.sp)ensureInterior(b);if(b.dec||b.int)dropAnchor(b,c);b.occ[c]=0;b.alive--;const m=b.core[c]?b.coreM:b.shell;m.setMatrixAt(b.iid[c],ZERO);m.instanceMatrix.needsUpdate=true;
  if(deb){const p=toWorld(b,lcell(b,c,new V3()),new V3()),up=p.clone().normalize();spd=spd||1;
   for(let t=0;t<deb;t++){const vel=rndDir().multiplyScalar(rnd(2,7)).addScaledVector(up,rnd(2,7));if(dir)vel.addScaledVector(dir,rnd(6,16)*spd);chunk(p,vel,rnd(.25,.75),b.col[c])}}}
 const _L=new V3();
@@ -45,6 +54,7 @@ function cellRange(b,L,rad){const hx=(b.nx-1)/2,hz=(b.nz-1)/2;return[Math.max(0,
  Math.max(0,Math.floor((L.y-rad)/S)),Math.min(b.ny-1,Math.floor((L.y+rad)/S)),Math.max(0,Math.round((L.z-rad)/S+hz)),Math.min(b.nz-1,Math.round((L.z+rad)/S+hz))]}
 function carve(b,P0,rad,deb,dir,test,spd){
  toLocal(b,P0,_L);const r2=rad*rad,hx=(b.nx-1)/2,hz=(b.nz-1)/2;let n=0;
+ if(!test&&(b.dec||b.int))killNear(b,_L,rad,dir);
  const[i0,i1,j0,j1,k0,k1]=cellRange(b,_L,rad);
  for(let j=j0;j<=j1;j++)for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const c=idx(b,i,j,k);if(!b.occ[c])continue;
   const dx=(i-hx)*S-_L.x,dy=j*S+S/2-_L.y,dz=(k-hz)*S-_L.z;
@@ -97,4 +107,4 @@ function razed(b){if(b.dead)return;b.dead=true;
  else{gs.destroyed++;spawnOrb(toWorld(b,new V3(0,1.3,b.nz*S/2+2.5),new V3()))}updateObj();
  if(gs.destroyed>=GOAL&&gs.lmDown>=Math.min(LMGOAL,gs.LMS.length)&&!gs.boss&&!gs.bossDone)spawnBoss()}
 const LMGOAL=5;
-export {LMGOAL,_L,carve,carveAll,cellCount,cellRange,collide,idx,lcell,makeBuilding,removeCell,solidAt,structural,toLocal,toWorld};
+export {LMGOAL,_L,carve,carveAll,cellCount,cellRange,collide,idx,lcell,makeBuilding,makeShaped,removeCell,solidAt,structural,toLocal,toWorld};

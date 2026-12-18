@@ -130,7 +130,7 @@ test('game boots and every major system runs without errors', async ({ page }) =
       const pb = window.__pb, P = pb.P, out = {};
       const key = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
       const step = n => { for (let i = 0; i < n; i++) { P.hp = P.max; P.rag = 0; P.knockT = 0; pb.step(1 / 60); } };
-      const air = h => { P.fly = true; P.flyT = 1; P.boostT = 0; P.pos.setLength(150 + h); P.vel.set(0, 0, 0); pb.setPitch(0); };
+      const air = h => { P.fly = true; P.flyT = 1; P.boostT = 0; P.pos.setLength(pb.R + h); P.vel.set(0, 0, 0); pb.setPitch(0); };
       key('ShiftLeft', false); pb.setBuild('start');
       key('KeyW', true); for (let i = 0; i < 4 && !(out.startLate > 1); i++) { air(60); step(600); out.startLate = P.stage; } // again if he ran into a tower
       P.charges = 2; pb.startDash(); step(3); out.startDash = P.stage; step(90); out.startAfter = P.stage; key('KeyW', false);
@@ -140,7 +140,7 @@ test('game boots and every major system runs without errors', async ({ page }) =
       // straight through a building at each end of the scale
       const used = new Set(); // a fresh building each time: an old tunnel would let him straight through
       const blocks = () => pb.buildings.reduce((n, b) => n + b.alive, 0); // all of them: a neighbour may be in the way
-      const hit = (v, build) => { pb.setBuild(build); const b = pb.buildings.filter(b => !b.dead && !b.lm && b.ny > 20 && !used.has(b)).sort((a, c) => c.alive - a.alive)[0], up = b.mid.clone().normalize(), d = pb.perp(up), a0 = blocks(); used.add(b);
+      const hit = (v, build) => { pb.setBuild(build); const b = pb.buildings.filter(b => !b.dead && !b.lm && b.ny > 20 && !used.has(b) && b.hm[(b.nx >> 1) + b.nx * (b.nz >> 1)] * 5 + 1 >= b.ny).sort((a, c) => c.alive - a.alive)[0], up = b.mid.clone().normalize(), d = pb.perp(up), a0 = blocks(); used.add(b);
         P.fwd.copy(d); P.pos.copy(b.mid).addScaledVector(d, -(Math.max(b.nx, b.nz) / 2 + 6)); const l = b.mid.length(); air(0); P.pos.setLength(l); P.vel.copy(d).multiplyScalar(v); let keep = 1; out.back = 0; for (let i = 0; i < 50; i++) { const s = P.vel.length(); step(1); out.back = Math.min(out.back, P.vel.dot(d)); keep = Math.min(keep, P.vel.length() / s); } out[build + v] = keep; return a0 - blocks(); };
       out.slow = hit(26, 'endgame'); out.slowBack = out.back; out.top = hit(85, 'endgame'); hit(48, 'start'); out.fastBack = out.back; hit(48, 'endgame'); pb.setBuild('start');
       return out;
@@ -197,10 +197,10 @@ test('game boots and every major system runs without errors', async ({ page }) =
       const calm = () => { for (const e of pb.gs.enemies) e.dead = true; for (const q of pb.gs.projs) q.life = 0; }; // nobody knocks him about
       const step = n => { for (let i = 0; i < n; i++) { calm(); P.hp = P.max; P.rag = 0; P.knockT = 0; pb.step(1 / 60); } };
       const tap = () => { key('Space', true); step(3); key('Space', false); };
-      const alt = () => P.pos.length() - 150 - pb.hAt(P.pos);
+      const alt = () => P.pos.length() - pb.R - pb.hAt(P.pos);
       let n; // dry open ground
-      for (let i = 0; i < 20000; i++) { n = new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(); const q = n.clone().multiplyScalar(150); if (Math.abs(pb.hAt(q)) < 2 && !pb.waterDepth(q) && pb.buildings.every(b => b.mid.distanceTo(q) > 35)) break; }
-      const put = h => { P.fly = h > 0; P.flyT = 1; P.dashT = 0; P.boostT = 0; P.lgT = 0; P.pos.copy(n).setLength(150 + pb.hAt(n) + h); P.vel.set(0, 0, 0); pb.setPitch(0); };
+      for (let i = 0; i < 20000; i++) { n = new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(); const q = n.clone().multiplyScalar(pb.R); if (Math.abs(pb.hAt(q)) < 2 && !pb.waterDepth(q) && pb.buildings.every(b => b.mid.distanceTo(q) > 35)) break; }
+      const put = h => { P.fly = h > 0; P.flyT = 1; P.dashT = 0; P.boostT = 0; P.lgT = 0; P.pos.copy(n).setLength(pb.R + pb.hAt(n) + h); P.vel.set(0, 0, 0); pb.setPitch(0); };
       key('ShiftLeft', false); put(0); step(20);
       tap(); out.jump = !P.fly && alt() > 0.1; step(6); tap(); out.second = P.fly;
       step(40); tap(); step(30); out.tapKeeps = P.fly; step(120); out.hovers = P.fly && alt() > 1;
@@ -234,17 +234,17 @@ test('game boots and every major system runs without errors', async ({ page }) =
       let n, t;
       for (let i = 0; i < 20000; i++) {
         n = new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(); t = pb.perp(n);
-        const ok = [0, 1, 2, 3].every(k => { const q = n.clone().multiplyScalar(150).addScaledVector(t, k * 12).setLength(150); return Math.abs(pb.hAt(q)) < 2 && !pb.waterDepth(q) && pb.buildings.every(b => b.mid.distanceTo(q) > 22); });
+        const ok = [0, 1, 2, 3].every(k => { const q = n.clone().multiplyScalar(pb.R).addScaledVector(t, k * 12).setLength(pb.R); return Math.abs(pb.hAt(q)) < 2 && !pb.waterDepth(q) && pb.buildings.every(b => b.mid.distanceTo(q) > 22); });
         if (ok) break;
       }
       pb.setBuild('endgame');
-      const spot = n.clone().multiplyScalar(150).addScaledVector(t, 18);
-      const pass = (h, v) => { const a = pb.hAt(spot); P.fly = true; P.flyT = 1; P.boostT = 0; P.dig = null; P.rag = 0; P.knockT = 0; P.pos.copy(n).setLength(150 + pb.hAt(n) + h); P.fwd.copy(t); pb.setPitch(0); P.vel.copy(t).multiplyScalar(v);
+      const spot = n.clone().multiplyScalar(pb.R).addScaledVector(t, 18);
+      const pass = (h, v) => { const a = pb.hAt(spot); P.fly = true; P.flyT = 1; P.boostT = 0; P.dig = null; P.rag = 0; P.knockT = 0; P.pos.copy(n).setLength(pb.R + pb.hAt(n) + h); P.fwd.copy(t); pb.setPitch(0); P.vel.copy(t).multiplyScalar(v);
         key('KeyW', true); for (let i = 0; i < 30 / v * 60; i++) { P.hp = P.max; P.vel.setLength(v); pb.step(1 / 60); } key('KeyW', false); return pb.hAt(spot) - a; };
       out.high = pass(20, 99); out.slow = pass(1.5, 25); out.fast = pass(1.5, 99); out.again = pass(1.5, 99);
       const down = () => { for (let i = 0; i < 40; i++) dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowDown' })); return pb.gs.pitch; };
       P.fly = true; P.pos.setLength(270); P.vel.set(0, 0, 0); out.airPitch = down();
-      pb.setPitch(0); P.fly = false; P.pos.setLength(150 + pb.hAt(P.pos)); out.footPitch = down(); pb.setBuild('start');
+      pb.setPitch(0); P.fly = false; P.pos.setLength(pb.R + pb.hAt(P.pos)); out.footPitch = down(); pb.setBuild('start');
       return out;
     });
     expect(Math.abs(r.high), 'high up leaves the ground alone').toBeLessThan(0.05);

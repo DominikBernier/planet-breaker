@@ -1,6 +1,6 @@
 # Planet breaker — handoff notes
 
-Anime-styled 3D browser game: a superhero on a small spherical planet (radius R=150) with destructible voxel buildings, soldiers, tanks, jets and a boss ("the Rival").
+Anime-styled 3D browser game: a superhero on a small spherical planet (radius R=188; every size that depends on it reads `R`, tests use `pb.R`) with destructible voxel buildings, soldiers, tanks, jets and a boss ("the Rival").
 
 ## Running and testing
 - `npm install` once, then `npm run dev` → http://localhost:5173 (Vite). In dev, press ` (left of 1) for the tuning panel.
@@ -31,10 +31,14 @@ Section headers inside files still start with `// ----------`.
 | `fx/debris.js` | instanced chunks (`chunk`), smoke puffs (`dust`) |
 | `fx/effects.js` | `fxSphere`/`fxRing`/`fxBeam`, converging energy motes |
 | `world/mapping.js` | city (u,v) ↔ sphere (`cmap`, `cinv`) |
-| `world/buildings.js` | hollow voxel grids, `carve`, `carveAll`, `solidAt`, structural collapse |
+| `world/buildings.js` | hollow voxel grids, `makeShaped(spec,u,v,yaw,ctx)`, `carve`, `carveAll`, `solidAt`, structural collapse |
+| `world/archetypes.js` | building types as data (`ARCH`: size, storeys, shape, facade, details), `SHAPES` (a height per footprint column), `ZONES` (what each district builds), `buildSpec` |
+| `world/decor.js` | exterior details (balconies, awnings, signs, rooftop gear) and lazily built interiors (furniture); each item is tied to a cell and dies with it or when `carve` passes through (`dropAnchor`, `killNear`) |
 | `world/pieces.js` | falling rigid chunks (`makePiece`, `updPieces`, `pieceImpact`, `fragmentPiece`, `carvePieces`, `pieceAt`) |
 | `world/roads.js` | road graph `nodes`/`edges` |
 | `world/terrain.js` | height map with `hAt`, `GR(p)` = ground radius, `stamp`, `terrainMeshes`, `terrCand`, `craters`, trees/rocks |
+| `enemies/civilians.js` | bystanders (`gs.enemies` entries of type `civilian`): stroll the pavements, flee from `DANGER` zones and the hero, never attack; `updCivilians` spawns them near the hero |
+| `views/facades.js`, `views/city-kit.js`, `views/civilian.js`, `views/car.js` | facade atlas materials (ground-floor row + upper-floor row, tinted per building), the merged-geometry kit (`MB`, sign atlas, all balcony/awning/roof/furniture kits), the civilian model, the car models |
 | `world/props.js`, `world/cars.js` | instanced clutter (`knockProps`); traffic driving the road graph (`edgeAt`), fleeing `DANGER` zones |
 | `world/water.js` | depth field `WAT`, flow sim, water meshes, `splash`, `crater` |
 | `world/landmarks.js` | 10 landmark types `LMDEFS`, `makeStruct` |
@@ -86,6 +90,13 @@ Section headers inside files still start with `// ----------`.
 - **Visual checks:** `node tools/snap.cjs shoot <dir>` renders five fixed scenes deterministically (seeded random, fake clock, headless) from the running dev server; `node tools/snap.cjs diff <dirA> <dirB>` compares two sets and writes diff images. Shoot before and after a rendering change (the GLTF swap, shader edits) to see what moved. The charge and sky scenes can differ by about 1–2.5% of pixels between two runs of the same code (glow and particle noise); to rule out a real change there, shoot the same code twice and compare.
 - **Three.js upgrade (r128 → r187):** checked with snap: colours and lighting match (mean shift 1–4/255). One known difference: water over a freshly made crater shows as blue water in r187 where r128 showed nothing (the water simulation is identical; only the rendering differs). Look at it in play; r187 is probably the correct one. The JS bundle is now ~980 kB (Three.js included instead of the CDN).
 - `tests/touch.spec.js` failed once in 5 runs at "jump button presses jump" (the tap did not register); not reproduced since.
+
+## Cities (how they are made)
+- **Planet and cities:** `R=188`. Metro is 4x4 blocks (`BIGC` in `world/world.js`), the three towns 3x3 (`TOWNC`). Blocks get a zone (`zoneOf`): downtown core, shops and entertainment around it, one civic block, homes in the corners; the ring between the grid and the ring road has an industrial sector and shops, schools, hospitals, gas stations; houses in the suburbs. `ZONES` in `archetypes.js` lists the weighted building types per zone.
+- **A building** is a spec from `buildSpec`: `hm` = storeys per footprint column (podium + tower, L, stepped, twin...). `makeShaped` turns it into the usual hollow cell grid (`b.occ`, slabs every `FLOOR` rows) with a facade material from `views/facades.js` (two-row atlas: the shader picks the ground-floor tile for storey 0), then `dress()` adds the details as one merged mesh `b.dec`. Keep the cell budget (about 200 to 300k cells in total): `cells` in each archetype is its cap.
+- **Details and interiors** are items in a merged vertex-coloured mesh (`MB` in `views/city-kit.js`); an item owns a vertex range that is collapsed to hide it. Furniture (`b.int`) is built the first time a building takes damage (`ensureInterior` from `removeCell`). To add a kit: write it in `city-kit.js`, add it to `KITS` and `KITR` (centre and radius for blasts), use it from a recipe in `archetypes.js` (`sp`) or `decor.js`.
+- **Civilians** use `TUNE.enemy.civilian`; any hit or kill adds a `DANGER` zone, which also makes cars and civilians flee. **Cars** are `KINDS` in `views/car.js` (front is -z).
+- Visual check of a single building type or street: see `tools/snap.cjs` for the deterministic render; buildings expose `b.arch`, `b.front` (street face 0..3), `b.dec.items`.
 
 ## History of the split
 Done in commits: git + Vite → ESLint + smoke test → step 0 (module + `gs`) → step 1 core → step 2 world → step 3 hero/enemies → step 4 powers/UI/`main.js` → views (phase 1: builders into `src/views/`; phase 2: the contract) → tuning file → Three.js r187. Code was moved verbatim and pose code moved into views unchanged (no gameplay changes).

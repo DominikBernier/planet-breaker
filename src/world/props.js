@@ -25,6 +25,12 @@ const DK=0x3a3450,PT={
  hydrant:{h:.95,r:.3,m:.5,p:[[CYL,0xff4f6a,PM(0,.4,0,.35,.8,.35)],[ICO,0xff4f6a,PM(0,.85,0,.2,.15,.2)],[BOXG,0xff4f6a,PM(0,.5,0,.6,.12,.12)]]},
  planter:{h:1.3,r:.8,m:1.2,p:[[BOXG,0x8c84a6,PM(0,.3,0,1.4,.6,1.4)],[ICO,0x3fae95,PM(0,.85,0,.7,.5,.7)]]},
  busstop:{h:2.7,r:1.6,m:1.6,p:[[BOXG,0x7ff5e9,PM(0,2.6,0,3.1,.12,1.4)],[BOXG,0xaee4ff,PM(0,1.5,-.6,3,1.8,.08)],[CYL,DK,PM(-1.45,1.3,-.6,.1,2.6,.1)],[CYL,DK,PM(1.45,1.3,-.6,.1,2.6,.1)],[BOXG,0xd98a5a,PM(0,.5,-.3,2.4,.12,.5)]]},
+ fountain:{h:2.6,r:2.6,m:5,p:[[CYL,0xb9b4cc,PM(0,.3,0,5,.6,5)],[CYL,0x7ff0e0,PM(0,.56,0,4.4,.1,4.4)],[CYL,0xcfcae0,PM(0,1,0,.9,1.4,.9)],[CYL,0xb9b4cc,PM(0,1.75,0,2.2,.25,2.2)],[CYL,0x7ff0e0,PM(0,1.9,0,1.9,.08,1.9)],[CONE,0xaaf6ff,PM(0,2.5,0,.5,.9,.5)]]},
+ statue:{h:3.6,r:.9,m:4,p:[[BOXG,0xb9b4cc,PM(0,.6,0,1.5,1.2,1.5)],[BOXG,0x9a95b0,PM(0,1.3,0,1.8,.2,1.8)],[CYL,0xb08a5a,PM(0,2.2,0,.6,1.6,.5)],[ICO,0xb08a5a,PM(0,3.2,0,.5,.5,.5)],[BOXG,0xb08a5a,PM(.45,2.6,0,.2,1,.2,0,0,-.6)]]},
+ newsstand:{h:2.4,r:1.1,m:1.6,p:[[BOXG,0x3f7ad9,PM(0,.7,0,1.7,1.4,1.1)],[BOXG,0xffe08a,PM(0,1.1,.58,1.4,.5,.05)],[BOXG,0xff5c8a,PM(0,1.6,.1,2.1,.12,1.6)],[BOXG,0xf6f4fb,PM(0,1.72,.1,2.1,.08,.4)]]},
+ trashcan:{h:1,r:.35,m:.4,p:[[CYL,0x6c6788,PM(0,.45,0,.55,.9,.55)],[CYL,0x4a4668,PM(0,.95,0,.6,.1,.6)]]},
+ flowerbed:{h:.8,r:1,m:.5,p:[[BOXG,0xb9b4cc,PM(0,.2,0,2,.4,1.2)],[ICO,0xff7ab8,PM(-.6,.5,0,.5,.35,.5)],[ICO,0xffd24a,PM(0,.55,.1,.5,.35,.5)],[ICO,0xc59bff,PM(.6,.5,-.1,.5,.35,.5)],[ICO,0x3fae95,PM(0,.45,-.3,.9,.3,.4)]]},
+ phonebox:{h:2.5,r:.6,m:.9,p:[[BOXG,0xe05468,PM(0,1.2,0,1,2.4,1)],[BOXG,0xaee4ff,PM(0,1.35,.51,.7,1.5,.03)],[BOXG,0xb83a4c,PM(0,2.42,0,1.1,.1,1.1)]]},
  mailbox:{h:1.3,r:.3,m:.4,p:[[CYL,DK,PM(0,.45,0,.1,.9,.1)],[BOXG,0x3d7bd9,PM(0,1.05,0,.5,.5,.4)]]}};
 for(const k in PT){const t=PT[k];t.geo=mergeParts(t.p);t.mat=TOON({vertexColors:true});t.TY=new THREE.Matrix4().makeTranslation(0,-t.h/2,0)}
 gs.props=[];

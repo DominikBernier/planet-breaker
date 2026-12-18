@@ -15,7 +15,8 @@ import {GR,hAt} from './terrain.js';
 // ---------- cars: placed once at load, they drive the road graph and turn at junctions
 // a car is data: pos, q (orientation) and rot (the same orientation as angles, which a flying car spins);
 // its mesh is c.view (views/car.js), synced after it moves
-function makeCar(){const col=pick(CARC),view=makeCarView(col);const e=pick(gs.edges),c={view,pos:new V3(),q:new Q4(),rot:new THREE.Euler(),col,dead:false,fly:false,held:false,thrown:false,vel:new V3(),spin:new V3(),t:0,e,fwd:Math.random()<.5,s:rnd(0,e.len),spd:rnd(7,11)};gs.cars.push(c);placeCar(c);view.sync(c)}
+const CARKINDS=[['sedan',30],['hatch',20],['suv',18],['pickup',8],['van',8],['taxi',8],['sports',5]],CARCOL=[...CARC,0x9aa0b4,0x7a1f2a,0x1f3a6a,0xb8b4a8,0x20404a];
+function makeCar(){let r=Math.random()*99,kind='sedan';for(const[k,w]of CARKINDS){r-=w;if(r<=0){kind=k;break}}const col=kind==='taxi'?0xf5c518:pick(CARCOL),view=makeCarView(col,kind);const e=pick(gs.edges),c={kind,view,pos:new V3(),q:new Q4(),rot:new THREE.Euler(),col,dead:false,fly:false,held:false,thrown:false,vel:new V3(),spin:new V3(),t:0,e,fwd:Math.random()<.5,s:rnd(0,e.len),spd:rnd(7,11)};gs.cars.push(c);placeCar(c);view.sync(c)}
 function edgeAt(e,s,fwd){s=clamp(s,0,e.len);if(!fwd)s=e.len-s;let i=1;while(i<e.cum.length-1&&e.cum[i]<s)i++;
  const a=e.wp[i-1],b=e.wp[i],l=e.cum[i]-e.cum[i-1]||1,t=(s-e.cum[i-1])/l,tg=b.clone().sub(a).normalize();if(!fwd)tg.negate();return[a.clone().lerp(b,t),tg]}
 const _cq=new Q4();
@@ -50,6 +51,6 @@ function updCar(c,dt){
  placeCar(c,dt)}
 // cars being grabbed, held or thrown: grab.js moves their meshes for now, so copy that back into the data
 function launchCar(c,dir){if(c.fly||c.dead)return;c.fly=true;c.t=0;const up=c.pos.clone().normalize();c.vel.copy(dir).multiplyScalar(20).addScaledVector(up,12);c.spin.set(rnd(-6,6),0,rnd(-6,6))}
-function explodeCar(c){if(c.dead)return;c.dead=true;c.view.hide();const p=c.pos.clone();sparks(p,30,18,[0xffb36b,0xfff1a8,0xff6a3c]);starFlash(p,7,0xffa060,.2);knockProps(p,8,18);
+function explodeCar(c){if(c.dead)return;c.dead=true;addDanger(c.pos,32);c.view.hide();const p=c.pos.clone();sparks(p,30,18,[0xffb36b,0xfff1a8,0xff6a3c]);starFlash(p,7,0xffa060,.2);knockProps(p,8,18);
  burst(p,c.col,10,.6,9);burst(p,0xff8a3c,6,.5,8);dust(p,3,3,0x4a4440);sfx('boom',p);fxSphere(p,4,0xff8a3c,.35,.6);damageArea(p,5,60,{player:12});gs.shake=Math.max(gs.shake,clamp(1-p.distanceTo(P.pos)/40,0,1)*.4)}
-export {DANGER,addDanger,explodeCar,launchCar,makeCar,updCars};
+export {DANGER,addDanger,edgeAt,explodeCar,launchCar,makeCar,updCars};

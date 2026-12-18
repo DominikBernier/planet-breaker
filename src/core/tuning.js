@@ -112,6 +112,7 @@ const TUNE={
   jet:{hp:120,spd:0},      // jets fly by their own rules (src/enemies/jets.js)
   boss:{hp:1800,spd:2.4},    // the Warden
   rival:{hp:2600,spd:0},
+  civilian:{hp:6,spd:2.4}, // bystanders: they walk, and run at 2.2x that
  },
  enemyDmg:{          // damage they do to the hero
   rifle:2.5,         // one soldier bullet

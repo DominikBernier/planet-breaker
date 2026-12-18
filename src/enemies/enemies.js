@@ -18,7 +18,8 @@ import {sparkV} from '../views/hero.js';
 import {createView} from '../views/index.js';
 import {dropView,syncProjView} from '../views/movers.js';
 import {_L,carveAll,collide,idx,solidAt,toLocal} from '../world/buildings.js';
-import {explodeCar} from '../world/cars.js';
+import {addDanger,explodeCar} from '../world/cars.js';
+import {civAI} from './civilians.js';
 import {carvePieces,pieceAt} from '../world/pieces.js';
 import {knockProps} from '../world/props.js';
 import {GR} from '../world/terrain.js';
@@ -31,14 +32,15 @@ const EN={
  armor:{s:1,r:1.9,h:2.0,body:0x2c2a26,armor:0x8a7a4a,visor:0xff3355,wide:1,gun:0},
  jet:{s:1,r:4.4,h:.8,body:0x4a5568,armor:0x8a94a6,visor:0x9ff7ff,wide:1,gun:0},
  boss:{s:3.4*SZ,r:.75,h:2.3,body:0x241c2c,armor:0x564861,visor:0xff3355,wide:1.45,gun:0},
- rival:{s:1.8*SZ,r:.6,h:2.3,body:0x2a1238,armor:0x8a1a3a,visor:0xff3355,wide:1,gun:0}};
+ rival:{s:1.8*SZ,r:.6,h:2.3,body:0x2a1238,armor:0x8a1a3a,visor:0xff3355,wide:1,gun:0},
+ civilian:{s:1.05*SZ,r:.4,h:2.0,body:0x3a4a6a,armor:0xe0a35a,visor:0x1a1a22,wide:1,gun:0}};
 function spawnEnemy(type,pos){const d=EN[type],m=createView(type,d);addModel(m.root);
  const e={type,d,m,pos:pos.clone(),vel:new V3(),hp:TUNE.enemy[type].hp,max:TUNE.enemy[type].hp,cd:rnd(1.5,3),bn:0,bt:0,flash:0,strafe:Math.random()<.5?1:-1,stT:rnd(1,3),st:4,crush:0,ko:null,dead:false,charge:-rnd(0,1.5),aim:new V3(),laser:null,modelPos:pos.clone(),modelQ:new Q4()};
  basis(pos.clone().normalize(),perp(pos.clone().normalize()),e.modelQ);poseEnemy(e);gs.enemies.push(e);return e}
 function capDist(e,p){const up=_v.copy(e.pos).normalize(),s=e.d.s,a=e.pos.clone().addScaledVector(up,.35*s),b=e.pos.clone().addScaledVector(up,(e.d.h-.3)*s);
  const ab=b.sub(a),t=clamp(p.clone().sub(a).dot(ab)/ab.lengthSq(),0,1);return a.addScaledVector(ab,t).distanceTo(p)-e.d.r*s}
 function damageEnemy(e,dmg,dir,at){if(e.held||e.thrown)return;
- if(e.ko||e.dead)return;e.hp-=dmg;e.flash=.12;
+ if(e.ko||e.dead)return;e.hp-=dmg;e.flash=.12;addDanger(e.pos,e.hp>0?14:26); // a punch or a kill makes everyone nearby run
  if(e.hp>0){if(dir&&e.type!=='boss')e.vel.addScaledVector(dir,e.type==='tank'?2:8);return}
  if(e.type==='boss'||e.type==='rival'){bossDie(e);return}
  const up=e.pos.clone().normalize();e.ko={t:0,axis:rndDir(),w:rnd(6,12)};unflash(e);
@@ -128,6 +130,7 @@ function updEnemies(dt){SNIPED=0;SHW=[];gs.JETW=0;gs.MISW=0;
     if(dl>1.2)want.copy(dv).multiplyScalar(Math.min(spd,dl*1.2)/dl);e.stT-=dt;if(e.stT<0){e.strafe*=-1;e.stT=rnd(1.5,3.5)}if(dl<3)want.addScaledVector(new V3().crossVectors(tan,up),e.strafe*1.2)}
    else if(e.type==='soldier'){e.stT-=dt;if(e.stT<0){e.strafe*=-1;e.stT=rnd(1.5,3.5)}
     if(dist>24)want.copy(tan).multiplyScalar(spd);else if(dist<10)want.copy(tan).multiplyScalar(-spd*.8);else want.crossVectors(tan,up).multiplyScalar(e.strafe*spd*.6)}
+   else if(e.type==='civilian'){if(civAI(e,dt,want,up,P.pos,spd)){e.dead=true;removeModel(m.root);continue}}
    else if(e.type==='armor'){if(dist>85)want.copy(tan).multiplyScalar(spd);else if(dist<50)want.copy(tan).multiplyScalar(-spd)}
    else if(dist>(e.type==='boss'?13:8))want.copy(tan).multiplyScalar(spd);
    for(const o of gs.enemies)if(o!==e&&!o.ko&&o.type!=='sniper'){const d=e.pos.distanceTo(o.pos),min=(e.d.r*e.d.s+o.d.r*o.d.s)*1.6;if(d<min&&d>1e-4)want.addScaledVector(e.pos.clone().sub(o.pos).normalize(),(min-d)*3)}
