@@ -1,4 +1,5 @@
 import {ac} from '../audio/sound.js';
+import {syncItemMods} from '../hero/flight-stats.js';
 import {GOAL,ITEMS,SZ} from '../core/constants.js';
 import {camera,renderer} from '../core/renderer.js';
 import {P,gs,items,setBuild} from '../core/state.js';
@@ -21,7 +22,7 @@ function toast(t,d){const el=$('toast');el.innerHTML='';const s=document.createE
 const OVP0=document.getElementById('ovP').textContent;
 function overlay(t,p,b,alt){$('ovB4').hidden=t!=='Paused'&&t!=='Run over'&&t!=='City razed';document.body.classList.remove('playing');gs.lmb=false;joy.x=joy.y=0;$('ovT').textContent=t;$('ovP').textContent=p;$('ovB').textContent=b;$('ovB2').hidden=!alt;$('ovB3').hidden=t!=='Planet breaker'&&t!=='Run over'&&t!=='City razed';$('keys').hidden=$('note').hidden=t!=='Planet breaker';$('ov').style.display='flex'}
 function lock(){if(gs.noLock)return;try{const r=renderer.domElement.requestPointerLock();if(r&&r.catch)r.catch(()=>{gs.noLock=true})}catch(e){gs.noLock=true}}
-function resetRun(){for(const k in items)items[k]=0;setBuild(gs.build);P.charges=dashMax();P.chargeT=0;P.max=150;P.hp=150;renderItems();buildWorld()}
+function resetRun(){for(const k in items)items[k]=0;syncItemMods(items);setBuild(gs.build);P.charges=dashMax();P.chargeT=0;P.max=150;P.hp=150;renderItems();buildWorld()}
 function toMenu(){$('death').classList.remove('on');if(document.exitPointerLock)document.exitPointerLock();resetRun();gs.rags=[];P.rag=0;P.intro=null;P.knockT=0;P.dashT=0;P.vel.set(0,0,0);gs.capeReady=false;gs.menuK=1;gs.state='start';
  overlay('Planet breaker',OVP0,'Play',false);$('ov').classList.add('menu')}
 function play(){ac();$('death').classList.remove('on');if(gs.state==='start'){const v=menuView();P.pos.copy(v.hp);P.fly=true;P.vel.set(0,0,0);P.fwd.copy(v.hf);P.intro={t:0,hx:0};gs.pitch=-.4}gs.state='play';$('ov').classList.remove('menu');$('ov').style.display='none';document.body.classList.add('playing');lock()}
@@ -51,6 +52,5 @@ function hud(){{const jw=$('jetw');const show=(gs.JETW||gs.MISW)&&gs.state==='pl
  ret.visible=retDisc.visible=false;
  {const bm=$('bossmark');if(gs.boss&&gs.state==='play'){const bp=gs.boss.pos.clone().addScaledVector(gs.boss.pos.clone().normalize(),2.2*gs.boss.d.s),v=bp.clone().project(camera),beh=v.z>1;let x=v.x,y=v.y;if(beh){x=-x;y=-y}
   const off=beh||Math.abs(x)>.92||Math.abs(y)>.88;if(off){const m=Math.max(Math.abs(x)/.92,Math.abs(y)/.86);x/=m;y/=m}
-  bm.style.display='block';bm.style.transform=`translate(${(x+1)/2*innerWidth}px,${(1-y)/2*innerHeight}px) rotate(${off?Math.atan2(-y,x)*180/Math.PI+90:0}deg)`;bm.classList.toggle('edge',off)}else bm.style.display='none'}
- const s=pp.project(camera);$('cross').style.transform=`translate(${(s.x+1)/2*innerWidth}px,${(1-s.y)/2*innerHeight}px)`}
+  bm.style.display='block';bm.style.transform=`translate(${(x+1)/2*innerWidth}px,${(1-y)/2*innerHeight}px) rotate(${off?Math.atan2(-y,x)*180/Math.PI+90:0}deg)`;bm.classList.toggle('edge',off)}else bm.style.display='none'}}
 export {hud,lock,overlay,renderItems,toast,updateObj};

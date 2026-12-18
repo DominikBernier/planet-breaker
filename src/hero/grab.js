@@ -1,4 +1,5 @@
 import {sfx} from '../audio/sound.js';
+import {PHASE_CONFIG} from './flight-config.js';
 import {G,R,S,SZ} from '../core/constants.js';
 import {P,dirty,gs} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
@@ -23,6 +24,7 @@ import {carvePieces,pieceAt,shatterHeld} from '../world/pieces.js';
 import {knockProps} from '../world/props.js';
 import {GR} from '../world/terrain.js';
 import {crater,splash,waterDepth} from '../world/water.js';
+import {flightPhase} from './flight-phase.js';
 // ---------- grab and throw
 gs.HOLD=null;gs.grab=null;gs.thrown=[];function grabProbe(){const up=P.pos.clone().normalize(),dir=camDir(),chest=P.pos.clone().addScaledVector(up,1.35*SZ),pp=chest.clone().addScaledVector(dir,2.6);
  let best=null,bd=2.8;for(const e of gs.enemies){if(e.ko||e.held||e.thrown||e.type==='boss'||(e.type==='rival'&&e.st!=='dazed'))continue;const er=e.type==='rival'?4.2:e.type==='jet'?5.5:2.8;if(capDist(e,pp)>er)continue;const d=capDist(e,pp);if(d<bd||e.type==='rival'){bd=d;best=e}}
@@ -149,7 +151,7 @@ function updHold(dt){if(!gs.HOLD)return;const H=gs.HOLD,o=H.pos;
   const n=carveAll(hp,3,.7,P.vel.lengthSq()>1?P.vel.clone().normalize():d,1.5)+carvePieces(hp,3.3,3);
   if(n&&gs.HOLD.cd<=0){gs.HOLD.cd=.22;const dmg=Math.round(70+n*1.4);e.hp-=dmg;e.flash=.15;impactFrame(hp,n>25?1:0);starFlash(hp,5,0xff3355,.18);sparks(hp,30,16);dust(hp,3,2);gs.shake=Math.max(gs.shake,.4);gs.hitstop=Math.max(gs.hitstop,.06);sfx('heavy',hp);
    if(e.hp<=0){gs.HOLD=null;e.held=false;bossDie(e);return}}
-  {const gh=GR(hp);if(gs.HOLD.t>.2&&hp.length()<gh+1.6&&(P.dashT>0||P.vel.dot(up)<-4||(P.fly&&P.vel.length()>9))){rivalSlam(e,hp.clone().setLength(gh),P.dashT>0||P.stage>=2);return}}
+  {const gh=GR(hp);if(gs.HOLD.t>.2&&hp.length()<gh+1.6&&(P.dashT>0||P.vel.dot(up)<-4||(P.fly&&P.vel.length()>9))){rivalSlam(e,hp.clone().setLength(gh),P.dashT>0||PHASE_CONFIG[flightPhase.current].gameplay.rivalSlam);return}}
   if(gs.HOLD.t>3){gs.HOLD=null;e.held=false;e.st='hover';e.t=0;e.ramT=1.5;knockPlayer(d.clone().multiplyScalar(-26).addScaledVector(up,8),.35);fxRing(hp,d,4,0xff3355,.3,.7);sparks(hp,20,12,[0xff3355,0xffffff]);sfx('whoosh');toast('He broke free','')}
   return}
  if(gs.HOLD.anim!==undefined&&gs.HOLD.anim<.62){gs.HOLD.anim+=dt;const a=gs.HOLD.anim,u0=gs.HOLD.start.clone().normalize();

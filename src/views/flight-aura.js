@@ -1,6 +1,6 @@
 import {SZ} from '../core/constants.js';
 import {sfx} from '../audio/sound.js';
-import {scene} from '../core/renderer.js';
+import {camera,scene} from '../core/renderer.js';
 import {P,gs} from '../core/state.js';
 import {Q4,V3,damp,pick,rnd,rndDir} from '../core/util.js';
 import {fxRing} from '../fx/effects.js';
@@ -8,7 +8,9 @@ import {airAt} from '../hero/flight.js';
 import {THREE} from '../lib/three.js';
 import {starFlash} from '../render/look.js';
 import {sparkV} from './hero.js';
-// ---------- flight aura: the air the hero pushes through, read from P.stage / P.spdK (hero/flight.js)
+import {FLIGHT_CONFIG,PHASE_CONFIG,TOP_PHASE} from '../hero/flight-config.js';
+import {flightPhase} from '../hero/flight-phase.js';
+// ---------- flight aura: the air the hero pushes through, read from the speed phase and its progress (flight-phase.js) (hero/flight.js)
 // stage 1 a few white streaks of wind, 2 many of them, 3 fire licking over it, 4 a huge comet of fire.
 // The wind is a bundle of separate ribbons, each with its own path, length and timing, so it never reads as an even
 // ring. The fire is teardrop shells, nose forward (+Z) and tail open, drawn mostly at the rim so the hero stays visible.
@@ -56,33 +58,86 @@ const grp=new THREE.Group();grp.scale.setScalar(SZ);grp.visible=false;scene.add(
 function layer(frag,order,u,vert,geo){const m=new THREE.Mesh(geo||GEO,new THREE.ShaderMaterial({vertexShader:vert||VERT,fragmentShader:frag,uniforms:num({time:0,op:0,rad:1,len:4,flare:.3,rough:0,bend,...u}),transparent:true,depthWrite:false,side:THREE.DoubleSide}));
  m.frustumCulled=false;m.renderOrder=order;grp.add(m);return m.material.uniforms}
 const outer=layer(FIRE,9,{hot:0,flare:.75,rough:.75}),inner=layer(FIRE,10,{hot:0,flare:.35,rough:.5}),wind=layer(RIBF,11,{dens:0,wid:.1,flare:.8},RIBV,RIBG);
-// what each stage looks like; everything eases between them
-const LOOK=[ // wind: opacity, share of ribbons, width, radius, length | fire: opacity, heat, radius, length | big outer fire
- {w:0,n:.15,ww:.06,wr:1,wl:5, f:0,h:0,fr:1.1,fl:3, o:0},
- {w:.9,n:.6,ww:.19,wr:1.05,wl:7, f:0,h:0,fr:1.1,fl:3.5, o:0},
- {w:1,n:1,ww:.3,wr:1.25,wl:10, f:0,h:.1,fr:1.15,fl:4, o:0},
- {w:.95,n:1,ww:.28,wr:1.7,wl:12, f:.9,h:.6,fr:1.4,fl:6.5, o:0},
- {w:.8,n:1,ww:.24,wr:2.9,wl:15, f:.95,h:1,fr:1.75,fl:9, o:.9}];
-const cur={...LOOK[0]},_p=new V3(),_d=new V3(),nose=new V3(),tail=new V3(),_up0=new V3(),_q=new Q4();let last=0,t=0,fresh=true;
+// what each phase looks like: PHASE_CONFIG[i].vfx (hero/flight-config.js); everything eases between them
+// as progress goes 0..1 the look grows part of the way toward the next phase's (FLIGHT_CONFIG.vfx.progressBlend)
+const LOOK=PHASE_CONFIG.map(p=>p.vfx),VX=FLIGHT_CONFIG.vfx,tgt={...LOOK[0]};
+const cur={...LOOK[0]},_p=new V3(),_d=new V3(),nose=new V3(),tail=new V3(),_up0=new V3(),_q=new Q4();let t=0,fresh=true,speckAcc=0,emberAcc=0;
 const _up=new V3(),ease=(a,b,k,dt)=>{a.lerp(b,1-Math.exp(-k*dt));if(a.lengthSq()<.04)a.copy(b);a.normalize()};
 const FLAME=[0xff7a2e,0xffd166,0xff5a1f,0xffa040];
-function updFlightAura(dt){const air=airAt(P.pos),st=gs.state==='play'&&!P.intro?P.stage:0,L=LOOK[st];for(const k in L)cur[k]=damp(cur[k],L[k],L[k]>cur[k]?5:3.5,dt);
- const sp=P.vel.length();grp.visible=(cur.w+cur.f+cur.o)*air>.02&&sp>1;if(!grp.visible){last=st;fresh=true;return}
+// top speed: a streak of cartoon fire left in the air behind him. A ribbon through where he has been, turned to face
+// the camera, in flat toon bands (cream core, yellow, orange, red, a dark red edge) that thin and cool toward its end.
+// It fades out where it passes close to the camera, so flying behind him it never covers the screen.
+const TN=160,TRV=`attribute float aU,aV,aB;uniform vec3 cam;varying float vU,vV,vB,vF;
+ void main(){vec4 wp=modelMatrix*vec4(position,1.);vU=aU;vV=aV;vB=aB;vF=smoothstep(3.,9.,distance(wp.xyz,cam));gl_Position=projectionMatrix*viewMatrix*wp;}`;
+const TRF=`uniform float time,op;varying float vU,vV,vB,vF;
+ float h1(float n){return fract(sin(n)*43758.5453);}
+ float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h1(i),h1(i+1.),f);}
+ void main(){float n=n1(vB*9.+vV*1.7)*.6+n1(vB*23.-time*4.+vV*3.)*.4,h=1.-abs(vV)*1.05-vU*.85+(n-.5)*.75;
+  if(h<.1)discard;vec3 c=h>.72?vec3(1.,.96,.69):h>.5?vec3(1.,.76,.23):h>.32?vec3(1.,.42,.1):h>.17?vec3(.85,.23,.07):vec3(.55,.06,.04);
+  float a=op*vF*smoothstep(1.,.85,vU);if(a<.01)discard;gl_FragColor=vec4(c,a);}`;
+const trailG=new THREE.BufferGeometry(),tPos=new Float32Array(TN*2*3),tU=new Float32Array(TN*2),tV=new Float32Array(TN*2),tB=new Float32Array(TN*2),tIdx=[];
+for(let i=0;i<TN;i++){tV[i*2]=-1;tV[i*2+1]=1;if(i<TN-1){const a=i*2;tIdx.push(a,a+1,a+2,a+1,a+3,a+2)}}
+trailG.setAttribute('position',new THREE.BufferAttribute(tPos,3));trailG.setAttribute('aU',new THREE.BufferAttribute(tU,1));trailG.setAttribute('aV',new THREE.BufferAttribute(tV,1));
+trailG.setAttribute('aB',new THREE.BufferAttribute(tB,1));trailG.setIndex(tIdx);
+const trailU=num({time:0,op:0,cam:new V3()});
+const trailM=new THREE.Mesh(trailG,new THREE.ShaderMaterial({vertexShader:TRV,fragmentShader:TRF,uniforms:trailU,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+trailM.frustumCulled=false;trailM.renderOrder=8;trailM.visible=false;scene.add(trailM);
+const pts=[];let trailOp=0; // {p, b: when it was laid down}
+const _t=new V3(),_s=new V3(),_w=new V3();
+function updTrail(dt,on,head,air){const VX=FLIGHT_CONFIG.vfx,life=VX.trailLife,now=gs.T;
+ trailOp=damp(trailOp,on?air:0,on?6:3,dt);
+ if(on&&(!pts.length||pts[pts.length-1].p.distanceTo(head)>VX.trailSpacing*.5))pts.push({p:head.clone(),b:now});
+ while(pts.length&&(now-pts[0].b>life||pts.length>TN-1))pts.shift();
+ if(trailOp<.01||pts.length<2){trailM.visible=false;if(trailOp<.01)pts.length=0;return}
+ trailM.visible=true;trailU.time.value=t;trailU.op.value=trailOp;trailU.cam.value.copy(camera.position);
+ const n=pts.length+1,W=VX.trailSize*SZ; // the newest point is the hero himself, so it never lags behind him
+ for(let j=0;j<TN;j++){const i=Math.min(j,n-1),p=i===0?head:pts[pts.length-i].p,
+   a=i===0?head:pts[pts.length-i+1]?pts[pts.length-i+1].p:head,bp=i+1<n?pts[pts.length-i-1].p:p;
+  _t.copy(a).sub(bp);if(_t.lengthSq()<1e-6)_t.copy(P.vel);_w.copy(camera.position).sub(p);_s.crossVectors(_t,_w);if(_s.lengthSq()<1e-8)_s.set(0,1,0);_s.normalize();
+  const age=i===0?0:Math.min(1,(now-pts[pts.length-i].b)/life),u=Math.max(age,i/(n-1)*.15),w=W*(.45+.55*Math.min(1,u*6))*Math.pow(1-u,.55)*(j<n?1:0);
+  for(let k=0;k<2;k++){const o=j*2+k,sg=k?1:-1;tPos[o*3]=p.x+_s.x*w*sg;tPos[o*3+1]=p.y+_s.y*w*sg;tPos[o*3+2]=p.z+_s.z*w*sg;tU[o]=u;tB[o]=i===0?now:pts[pts.length-i].b}}
+ for(const k of['position','aU','aB'])trailG.getAttribute(k).needsUpdate=true}
+
+// breaking into a new phase: a sonic boom. A cone of white vapour snaps open around him and is left behind, with
+// rings of air and (from phase 3) a flash; views it from wherever it formed while he shoots out of it
+const coneG=new THREE.ConeGeometry(1,1.8,40,8,true);coneG.rotateX(Math.PI/2);coneG.translate(0,0,-.2);
+const CONEF=`uniform float op,time;varying vec3 vN,vV;varying vec2 vUv2;
+ float h1(float n){return fract(sin(n)*43758.5453);}
+ void main(){float rim=1.-abs(dot(normalize(vN),normalize(vV))),s=h1(floor(vUv2.x*48.))*.5+.5,
+  a=op*(smoothstep(.15,.7,rim)*.85+.15)*mix(.55,1.,s)*smoothstep(0.,.25,vUv2.y)*smoothstep(1.,.75,vUv2.y);
+  if(a<.01)discard;gl_FragColor=vec4(mix(vec3(.78,.9,1.),vec3(1.),rim),a);}`;
+const CONEV=`varying vec3 vN,vV;varying vec2 vUv2;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalMatrix*normal;vV=-mv.xyz;vUv2=uv;gl_Position=projectionMatrix*mv;}`;
+const booms=[];for(let i=0;i<3;i++){const u=num({op:0,time:0}),m=new THREE.Mesh(coneG,new THREE.ShaderMaterial({vertexShader:CONEV,fragmentShader:CONEF,uniforms:u,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+ m.visible=false;m.frustumCulled=false;m.renderOrder=12;scene.add(m);booms.push({m,u,t:9,dur:.6,s:1})}
+let boomI=0;
+function sonicBoom(c,dir,st){const b=booms[boomI];boomI=(boomI+1)%booms.length;b.t=0;b.s=(2+.6*st)*SZ;b.dur=.5+.06*st;
+ b.m.position.copy(c);b.m.up.copy(c).normalize();if(Math.abs(b.m.up.dot(dir))>.98)b.m.up.copy(P.fwd);b.m.lookAt(_w.copy(c).add(dir));b.m.visible=true}
+function updBooms(dt){for(const b of booms){if(!b.m.visible)continue;b.t+=dt;const k=b.t/b.dur;if(k>=1){b.m.visible=false;continue}
+ const g=1-Math.pow(1-k,3);b.m.scale.set(b.s*(1+2.2*g),b.s*(1+2.2*g),b.s*(1.2+1.6*g));b.u.op.value=(k<.08?k/.08:1)*Math.pow(1-k,1.6)}}
+function updFlightAura(dt){updBooms(dt);const air=airAt(P.pos),on=gs.state==='play'&&!P.intro,st=on?flightPhase.current:0,L=LOOK[st],N=LOOK[Math.min(TOP_PHASE,st+1)],g=on&&st<TOP_PHASE?flightPhase.progress*VX.progressBlend:0;
+ for(const k in L){tgt[k]=L[k]+(N[k]-L[k])*g;cur[k]=damp(cur[k],tgt[k],tgt[k]>cur[k]?5:3.5,dt)}
+ const sp=P.vel.length();grp.visible=(cur.w+cur.f+cur.o)*air>.02&&sp>1;if(!grp.visible){fresh=true;speckAcc=emberAcc=0;updTrail(dt,false,P.pos,0);return}
  _p.copy(P.pos).normalize();grp.position.copy(P.pos).addScaledVector(_p,1.15*SZ);_p.copy(P.vel).divideScalar(sp);
  const up=_up.copy(P.pos).normalize();if(fresh){fresh=false;nose.copy(_p);tail.copy(_p)}else{_q.setFromUnitVectors(_up0,up);nose.applyQuaternion(_q);tail.applyQuaternion(_q)}_up0.copy(up); // the planet's curve is not a turn
  ease(nose,_p,4.5,dt);ease(tail,nose,3,dt);_p.copy(nose);_d.copy(grp.position).add(_p);grp.up.copy(P.pos).normalize();if(Math.abs(grp.up.dot(_p))>.98)grp.up.copy(P.fwd);grp.lookAt(_d);
  bend.copy(nose).sub(tail).applyQuaternion(_q.copy(grp.quaternion).invert());
- t=(t+dt*(.5+.7*P.spdK))%1000;for(const u of[wind,inner,outer])u.time.value=t;
+ t=(t+dt*(.5+.7*flightPhase.intensity))%1000;for(const u of[wind,inner,outer])u.time.value=t;
  wind.op.value=cur.w*air;wind.dens.value=cur.n;wind.wid.value=cur.ww;wind.rad.value=cur.wr;wind.len.value=cur.wl;
  inner.op.value=cur.f*air;inner.hot.value=cur.h;inner.rad.value=cur.fr;inner.len.value=cur.fl;
  outer.op.value=cur.o*air;outer.hot.value=cur.h*.9;outer.rad.value=2.8;outer.len.value=14;
- // specks of air rushing past, then embers
+ // specks of air rushing past, then embers: so many per second, whatever the frame rate
  const c=grp.position;
- for(let i=0;i<st;i++)if(Math.random()<.5*air){const a=rndDir();a.addScaledVector(_p,-a.dot(_p)).normalize();
+ speckAcc+=VX.specks*st*air*dt;for(;speckAcc>=1;speckAcc--){const a=rndDir();a.addScaledVector(_p,-a.dot(_p)).normalize();
   sparkV(c.clone().addScaledVector(_p,rnd(4,12)).addScaledVector(a,rnd(2,5)),_p.clone().multiplyScalar(-rnd(15,40)),st>3?pick(FLAME):0xdff2ff,rnd(.15,.3))}
- if(st>=3&&Math.random()<air)for(let i=0;i<(st-2)*3;i++)sparkV(c.clone().add(rndDir().multiplyScalar(rnd(.6,1.4)*(st-2))),P.vel.clone().multiplyScalar(rnd(.1,.45)).add(rndDir().multiplyScalar(5)),pick(FLAME),rnd(.25,.5));
- if(st>last){const hot=st>=3,col=hot?0xffb36b:0xffffff; // breaking into the next stage: a ring of air bursts open
-  fxRing(c.clone(),_p,3+st*2.2,col,.35,.35+.12*st);if(st>=2)fxRing(c.clone().addScaledVector(_p,-2),_p,2+st*1.5,0xffffff,.3,.4);sfx('whoosh',null,.6+.2*st);
-  if(hot){starFlash(c.clone(),st*3,0xffc48a,.2);sfx(st>3?'boom':'heavy',null,.5);gs.shake=Math.max(gs.shake,.15*st-.2)}}
- last=st}
+ emberAcc+=st>=3?VX.embers*(st-2)*air*dt:0;if(st<3)emberAcc=0;
+ updTrail(dt,L.trail>0&&air>.05,c,air);
+ for(;emberAcc>=1;emberAcc--)sparkV(c.clone().add(rndDir().multiplyScalar(rnd(.6,1.4)*(st-2))),P.vel.clone().multiplyScalar(rnd(.1,.45)).add(rndDir().multiplyScalar(5)),pick(FLAME),rnd(.25,.5));
+}
+// moving up a phase: a sonic boom (vapour cone, rings of air, a whoosh), from phase 3 a bang too
+// (fires during the hero update, before this frame's aura, so it works out where the aura is itself)
+flightPhase.on('phaseEnter',({phase:st,prev})=>{if(st<=prev||gs.state!=='play'||P.intro||airAt(P.pos)<.05)return;
+ const sp=P.vel.length();if(sp<1)return;const c=P.pos.clone().addScaledVector(P.pos.clone().normalize(),1.15*SZ),dir=P.vel.clone().divideScalar(sp),hot=st>=3,col=hot?0xffb36b:0xffffff;
+ sonicBoom(c,dir,st);fxRing(c.clone(),dir,6+st*3.5,col,.45,.55+.1*st);fxRing(c.clone().addScaledVector(dir,-3),dir,4+st*2.5,0xffffff,.4,.5);fxRing(c.clone().addScaledVector(dir,-7),dir,3+st*1.6,0xffffff,.5,.35);
+ starFlash(c.clone(),2+st*2.6,hot?0xffc48a:0xffffff,.18);sfx('whoosh',null,.5+.15*st);gs.shake=Math.max(gs.shake,.12+.12*st);gs.hitstop=Math.max(gs.hitstop,.025+.01*st);
+ if(hot)sfx(st>3?'boom':'heavy',null,.45)});
 export {updFlightAura};

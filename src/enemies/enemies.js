@@ -1,4 +1,5 @@
 import {sfx} from '../audio/sound.js';
+import {PHASE_CONFIG} from '../hero/flight-config.js';
 import {G,R,S,SZ} from '../core/constants.js';
 import {P,gs} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
@@ -24,6 +25,7 @@ import {carvePieces,pieceAt} from '../world/pieces.js';
 import {knockProps} from '../world/props.js';
 import {GR} from '../world/terrain.js';
 import {crater} from '../world/water.js';
+import {flightPhase} from '../hero/flight-phase.js';
 // ---------- enemies
 const EN={
  soldier:{s:1.15*SZ,r:.5,h:2.25,body:0x2c3140,armor:0xff7a2e,visor:0x9dffcf,wide:1,gun:.8},
@@ -54,7 +56,7 @@ function damageEnemy(e,dmg,dir,at){if(e.held||e.thrown)return;
 function damageArea(p,rad,dmg,o){o=o||{}; // o.player: damage to the hero; from stage 3 he shrugs off the debris and wrecks he flies through
  for(const e of gs.enemies)if(!e.ko&&capDist(e,p)<rad)damageEnemy(e,e.type==='boss'||e.type==='rival'?dmg*.3:dmg,e.pos.clone().sub(p).normalize());
  for(const c of gs.cars)if(!c.dead&&!c.fly&&c.pos.distanceTo(p)<rad+1)explodeCar(c);
- if(o.player&&P.stage<3&&P.pos.clone().addScaledVector(P.pos.clone().normalize(),SZ).distanceTo(p)<rad*.8)hurt(o.player)}
+ if(o.player&&!PHASE_CONFIG[flightPhase.current].destruction.debrisImmune&&!(P.blastSafe>gs.T)&&P.pos.clone().addScaledVector(P.pos.clone().normalize(),SZ).distanceTo(p)<rad*.8)hurt(o.player)}
 
 // ---------- enemy weapons and behaviour: rifle and sniper fire, tank shells, the per-frame enemy update
 const _qe=new Q4();
@@ -159,7 +161,7 @@ function updEnemies(dt){SNIPED=0;SHW=[];gs.JETW=0;gs.MISW=0;
    if(!e.laser)e.laser=makeSight();
    const mp=socketWorld(m,m.sockets.muzzles[0]);
    if(dist>120){e.charge=Math.min(e.charge,0);hideSight(e.laser);continue}
-   const air=flyer();e.charge+=dt*(P.stage>=2?TUNE.aa.lock:1);
+   const air=flyer();e.charge+=dt*(PHASE_CONFIG[flightPhase.current].gameplay.sniperSlow?TUNE.aa.lock:1);
    if(e.charge<0){hideSight(e.laser);e.aim.copy(chest);continue}
    if(P.dashT>0||P.intro){e.charge=-rnd(1.4,2.4);hideSight(e.laser);if(!P.intro)sparks(mp,6,5,[0xff3355]);continue}
    e.losT=(e.losT||0)-dt;if(e.losT<=0){e.losT=.12;e.los=sightLine(mp,chest,e.b)}

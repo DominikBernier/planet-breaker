@@ -142,9 +142,9 @@ test('game boots and every major system runs without errors', async ({ page }) =
       const step = n => { for (let i = 0; i < n; i++) { P.hp = P.max; P.rag = 0; P.knockT = 0; pb.step(1 / 60); } };
       const air = h => { P.fly = true; P.flyT = 1; P.boostT = 0; P.pos.setLength(pb.R + h); P.vel.set(0, 0, 0); pb.setPitch(0); };
       key('ShiftLeft', false); pb.setBuild('start');
-      key('KeyW', true); for (let i = 0; i < 4 && !(out.startLate > 1); i++) { air(60); step(600); out.startLate = P.stage; } // again if he ran into a tower
-      P.charges = 2; pb.startDash(); step(3); out.startDash = P.stage; step(90); out.startAfter = P.stage; key('KeyW', false);
-      pb.setBuild('endgame'); air(60); key('KeyW', true); step(60); out.early = P.stage; step(600); out.late = P.stage; out.fast = P.vel.length();
+      key('KeyW', true); for (let i = 0; i < 4 && !(out.startLate > 1); i++) { air(60); step(600); out.startLate = pb.flightPhase.current; } // again if he ran into a tower
+      P.charges = 2; pb.startDash(); step(3); out.startDash = pb.flightPhase.current; step(90); out.startAfter = pb.flightPhase.current; key('KeyW', false);
+      pb.setBuild('endgame'); air(60); key('KeyW', true); step(60); out.early = pb.flightPhase.current; step(600); out.late = pb.flightPhase.current; out.fast = P.vel.length();
       key('KeyW', false); step(30); out.glide = P.vel.length();
       air(60); P.charges = 4; key('KeyW', true); pb.startDash(); out.charges = P.charges; step(60); out.dashed = P.vel.length(); out.spent = P.charges; step(200); out.refilled = P.charges; key('KeyW', false);
       // straight through a building at each end of the scale
@@ -159,7 +159,7 @@ test('game boots and every major system runs without errors', async ({ page }) =
       return out;
     });
     expect(r.startLate, 'a new run tops out at stage 2').toBe(2);
-    expect(r.startDash, 'a dash pushes it to stage 3').toBe(3);
+    expect(r.startDash, 'a base dash tops out in phase 2 (boostSpeed under the phase 3 threshold)').toBe(2);
     expect(r.startAfter, 'only for a moment').toBe(2);
     expect(r.start48, 'walls cost a new run a lot of speed').toBeLessThan(0.85);
     expect(r.endgame48, 'and an upgraded one little').toBeGreaterThan(r.start48 + 0.1);
@@ -172,6 +172,54 @@ test('game boots and every major system runs without errors', async ({ page }) =
     expect(r.slowBack, 'and throws him back').toBeLessThan(-5);
     expect(r.fastBack, 'stage 2 goes through').toBeGreaterThan(-1);
     expect(r.top, 'stage 4 destroys far more').toBeGreaterThan(r.slow * 4);
+  });
+
+  await test.step('flight controller: turn radius grows with speed squared, top speed takes the same time at any upgrade', async () => {
+    const r = await page.evaluate(() => {
+      const pb = window.__pb, P = pb.P, out = {};
+      const key = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
+      const step = n => { for (let i = 0; i < n; i++) { P.hp = P.max; P.rag = 0; P.knockT = 0; pb.step(1 / 60); } };
+      const air = h => { P.fly = true; P.flyT = 1; P.boostT = 0; P.lunge = 0; P.pos.setLength(pb.R + h); P.vel.set(0, 0, 0); pb.setPitch(0); };
+      // high above the city, nothing to run into; thin air scales both runs alike
+      const turnRate = sp => { air(150); const up = P.pos.clone().normalize(), t = pb.perp(up); P.fwd.copy(t); P.vel.copy(t).applyAxisAngle(up, 1).multiplyScalar(sp);
+        key('KeyW', true); step(6); key('KeyW', false); return (1 - P.vel.clone().normalize().angleTo(P.fwd)) / 0.1; };
+      pb.setBuild('start'); out.w50 = turnRate(50); out.w100 = turnRate(100); // both above hover speed (thin air raises it up here)
+      const timeTo = build => { pb.setBuild(build); air(150); P.fwd.copy(pb.perp(P.pos.clone().normalize())); key('KeyW', true); let n = 0, top = 0;
+        for (; n < 1200; n++) { step(1); const s = P.vel.length(); if (s > top) top = s; if (n > 30 && s >= 0.9 * pb.flightStats.v.maxSpeed * (1 + Math.min(2.5, Math.max(0, (P.pos.length() - pb.R - 40) / 90)))) break; }
+        key('KeyW', false); return n / 60; };
+      out.tStart = timeTo('start'); out.tEnd = timeTo('endgame'); pb.setBuild('start');
+      return out;
+    });
+    expect(r.w50 / r.w100, 'half the speed turns twice as fast (radius ~ speed squared) ' + JSON.stringify(r)).toBeGreaterThan(1.7);
+    expect(r.w50 / r.w100).toBeLessThan(2.3);
+    expect(r.tEnd / r.tStart, 'upgraded top speed is reached in about the same time ' + JSON.stringify(r)).toBeGreaterThan(0.8);
+    expect(r.tEnd / r.tStart).toBeLessThan(1.25);
+  });
+
+  await test.step('flight stats take modifiers, phases have hysteresis, a phase 4 crash is a cataclysm', async () => {
+    const r = await page.evaluate(() => {
+      const pb = window.__pb, P = pb.P, gs = pb.gs, S = pb.flightStats, F = pb.flightPhase, out = {};
+      const step = n => { for (let i = 0; i < n; i++) { P.rag = 0; P.knockT = 0; pb.step(1 / 60); } };
+      pb.setBuild('start'); out.m0 = S.v.maxSpeed; let changed = 0; const off = S.on('statsChanged', () => changed++);
+      S.addModifier({ stat: 'maxSpeed', type: 'mult', value: 1.5, sourceId: 'test' }); out.m1 = S.v.maxSpeed;
+      S.removeModifier('test'); out.m2 = S.v.maxSpeed; out.changed = changed; if (typeof off === 'function') off();
+      const t3 = F.threshold(3); F.update(t3 + 1); out.up = F.current; F.update(t3 * 0.97); out.held = F.current; F.update(t3 * 0.85); out.down = F.current; F.update(0);
+      // straight down into the ground at phase 4
+      pb.setBuild('endgame'); let slam = null; const offSlam = pb.impactEvents.on('groundSlam', e => { slam = slam || { ground: e.impact.cfg.ground, phase: e.impact.phase }; });
+      P.hp = P.max; P.fly = true; P.flyT = 1; P.pos.setLength(pb.R + 45); pb.setPitch(-1.2);
+      for (let i = 0; i < 120 && P.fly; i++) { const u = P.pos.clone().normalize(); P.vel.copy(u).multiplyScalar(-110); P.dashDir.copy(u).negate(); step(1); }
+      offSlam(); out.slam = slam; out.kick = !!gs.camKick; out.ground = P.pos.length() - pb.R;
+      step(240); out.hp = P.hp; out.max = P.max; pb.setBuild('start');
+      return out;
+    });
+    expect(r.m1, 'a x1.5 modifier raises max speed ' + JSON.stringify(r)).toBeCloseTo(r.m0 * 1.5, 3);
+    expect(r.m2, 'and removing it restores it').toBeCloseTo(r.m0, 3);
+    expect(r.changed, 'statsChanged on each change').toBeGreaterThanOrEqual(2);
+    expect([r.up, r.held, r.down], 'phase 3 entered, held just under its threshold, left well under it').toEqual([3, 3, 2]);
+    expect(r.slam, 'the crash is a cataclysm').toEqual({ ground: 'cataclysm', phase: 4 });
+    expect(r.kick, 'the camera backs off to show it').toBe(true);
+    expect(r.ground, 'the crater is not a pit').toBeGreaterThan(-9);
+    expect(r.hp, 'his own wreckage does not hurt him').toBe(r.max);
   });
 
   await test.step('mid speed shoves enemies, high speed kills; the hero faces where he flies; dashes lunge', async () => {

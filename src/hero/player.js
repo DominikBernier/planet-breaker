@@ -1,4 +1,5 @@
 import {sfx} from '../audio/sound.js';
+import {FLIGHT_CONFIG} from './flight-config.js';
 import {G,R,SZ} from '../core/constants.js';
 import {P,gs,items,keys} from '../core/state.js';
 import {TUNE} from '../core/tuning.js';
@@ -11,7 +12,8 @@ import {spawnBoss} from '../enemies/spawn.js';
 import {burst,chunk,dust} from '../fx/debris.js';
 import {fxRing,fxSphere} from '../fx/effects.js';
 import {strike} from './combat.js';
-import {airAt,carryRound,digTrench,flightGround,flightSmash,flyBoost,flyVelocity,updBank,updCharges,updStage} from './flight.js';
+import {airAt,carryRound,flyBoost,flyVelocity,updBank,updCharges,updStage} from './flight.js';
+import {digTrench,flightGround,flightSmash} from './flight-impact.js';
 import {bigHeld,cancelGrab,dropHeld,enemySlam,heldBlast,updGrab} from './grab.js';
 import {ragGround,ragSmash,ragdoll,updRag} from './ragdoll.js';
 import {LZ,abCancel} from '../powers/specials.js';
@@ -26,6 +28,7 @@ import {carvePieces} from '../world/pieces.js';
 import {knockProps} from '../world/props.js';
 import {GR,hAt} from '../world/terrain.js';
 import {crater,splash,wake,waterR} from '../world/water.js';
+import {flightPhase} from './flight-phase.js';
 // ---------- player
 const _nA=new V3();
 function updPlayer(dt){
@@ -52,7 +55,7 @@ function updPlayer(dt){
   if(P.bncT>0&&!knocked)P.vel.multiplyScalar(Math.exp(-3*dt)); // thrown back by a wall
   else if(!knocked)flyVelocity(dt,w3,!keys.Space&&!keys.KeyC&&w3.dot(cd)<-.3);else P.vel.multiplyScalar(Math.exp(-1.2*dt));
   if(P.lgT>0&&!dashing&&!knocked){const k=P.lgT/P.lgT0,v=P.lgV*k,cur=P.vel.dot(P.lgD);if(cur<v)P.vel.addScaledVector(P.lgD,v-cur)}
-  P.pos.addScaledVector(P.vel,dt);if(knocked)P.lunge=0;if(P.lunge>0){P.pos.addScaledVector(P.vel,TUNE.dash.lunge*P.lunge*P.lunge*dt/Math.max(1,P.vel.length()));P.lunge=Math.max(0,P.lunge-dt/TUNE.dash.fade)}carryRound(up);if(P.pos.length()>R+520)P.pos.setLength(R+520);
+  P.pos.addScaledVector(P.vel,dt);if(knocked)P.lunge=0;if(P.lunge>0){P.pos.addScaledVector(P.vel,FLIGHT_CONFIG.boost.lunge*P.lunge*P.lunge*dt/Math.max(1,P.vel.length()));P.lunge=Math.max(0,P.lunge-dt/FLIGHT_CONFIG.boost.lungeFade)}carryRound(up);if(P.pos.length()>R+520)P.pos.setLength(R+520);
  }else{P.lunge=0;
   const vr=P.vel.dot(up),tan=P.vel.clone().addScaledVector(up,-vr);
   if(dashing){P.dashDir.addScaledVector(up,-P.dashDir.dot(up)).normalize();tan.copy(P.dashDir).multiplyScalar(TUNE.dash.speed)}
@@ -60,16 +63,16 @@ function updPlayer(dt){
    tan.lerp(wish.clone().multiplyScalar(runSpeed()*(P.ab?.15:1)*(P.wade||1)),1-Math.exp(-(P.grounded?fast?5:TUNE.move.groundAccel:fast?.8:TUNE.move.airAccel)*dt))}
   if(P.lgT>0&&!dashing&&!knocked){const k=P.lgT/P.lgT0,v=P.lgV*k,cur=tan.dot(P.lgD);if(cur<v)tan.addScaledVector(P.lgD,v-cur)}
   P.vel.copy(tan).addScaledVector(up,vr-G*dt);P.pos.addScaledVector(P.vel,dt)}
- up=P.pos.clone().normalize();updStage(P.fly&&!knocked);updBank(dt);const ram=!knocked&&(P.stage>=1||(P.fly&&dashing)),was=P.grounded,vIn=P.vel.dot(up);P.grounded=false;
+ up=P.pos.clone().normalize();updStage(P.fly&&!knocked);updBank(dt);const ram=!knocked&&(flightPhase.current>=1||(P.fly&&dashing)),was=P.grounded,vIn=P.vel.dot(up);P.grounded=false;
  // flying only ends on the ground: by sinking onto it with C, or by hitting it hard. Skimming or hovering over it doesn't
- const hard=knocked||(vIn<-12&&vIn<-.5*P.vel.length()),setDown=P.fly&&P.flyT>.3&&!keys.Space&&(hard||(keys.KeyC&&P.stage<2));
+ const hard=knocked||(vIn<-12&&vIn<-.5*P.vel.length()),setDown=P.fly&&P.flyT>.3&&!keys.Space&&(hard||(keys.KeyC&&flightPhase.current<2));
  const wR=waterR(P.pos),wDp=wR?wR-R-hAt(P.pos):0,body=wR?wR-P.pos.length():-9;
  {const inW=body>.2;if(inW&&!P.wet){const vi=-vIn;if(vi>7||P.vel.length()>18)splash(P.pos.clone(),clamp(Math.max(vi,P.vel.length()*.5)/18,.4,2.2))}P.wet=inW;
   P.wade=1-.45*clamp(wDp/(1.6*SZ),0,1)*(inW?1:0);P.swim=inW&&wDp>1.6*SZ&&!P.fly;
   const sp=P.vel.length();if(wR&&P.pos.length()<wR+3.5&&sp>(P.fly?16:3)){P.wkT=(P.wkT||0)-dt;if(P.wkT<=0){P.wkT=P.fly?.03:.09;wake(P.pos.clone(),P.vel.clone(),clamp(sp/22,.4,2))}}}
  const gR=Math.max(GR(P.pos),wR&&!P.fly&&!P.rag?wR-1.35*SZ:0);if(P.pos.length()<gR){P.pos.setLength(gR);const v=P.vel.dot(up);if(v<0)P.vel.addScaledVector(up,-v);P.grounded=true;if(P.heat>.35&&P.fly){const k=P.heat;P.heat=0;P.wasSpace=false;fireAt(FIRE,null,null,0);meteorStrike(P.pos.clone(),k,false);P.vel.copy(up).multiplyScalar(10);P.dashT=0;land(up);return}
  if((dashing||ram)&&gs.HOLD&&gs.HOLD.kind==='enemy'&&P.dashDir.dot(up)<-.15){enemySlam(P.pos.clone());return}if((dashing||ram)&&bigHeld()&&P.dashDir.dot(up)<-.15){heldBlast(P.pos.clone(),true);P.vel.copy(up).multiplyScalar(8);if(P.fly)land(up);return}if(ram&&flightGround(up,vIn))return;if(setDown)land(up)}
- if(ram&&P.stage>=1)digTrench(up);else P.dig=null;
+ if(ram&&flightPhase.current>=1)digTrench(up);else P.dig=null;
  if(ram)flightSmash(up);
  else if(dashing)dashSmash(up);
  else if(P.rag)ragSmash(up,dt);
@@ -86,7 +89,7 @@ function updPlayer(dt){
 // opening dive: from the hero's spot in space straight down onto the planet, ending in a superhero landing
 const INTRO_TO=new V3(0,1,0);
 function heatTrail(p,v,k,sz){for(let i=0;i<1+k*3;i++)sparkV(p.clone().add(rndDir().multiplyScalar(sz*rnd(.4,1))),v.clone().multiplyScalar(-rnd(.1,.3)).add(rndDir().multiplyScalar(4)),pick([0xff7a2e,0xffd166,0xff5a1f]),rnd(.3,.6));if(Math.random()<k*.6)dust(p.clone().addScaledVector(v.clone().normalize(),-sz*1.5),sz*.6,1,0x5a4a48)}
-function meteorStrike(p,k,big){const up=p.clone().normalize(),r=(big?12:9)*(.6+.6*k);crater(p,r,r*.45);carveAll(p,r*.8,.8,null,2);carvePieces(p,r*.9,10);knockProps(p,r*2.2,34);
+function meteorStrike(p,k,big,noCrater){const up=p.clone().normalize(),r=(big?12:9)*(.6+.6*k);if(!noCrater)crater(p,r,r*.45);carveAll(p,r*.8,.8,null,2);carvePieces(p,r*.9,10);knockProps(p,r*2.2,34);
  for(const c of gs.cars)if(!c.dead&&!c.fly&&c.pos.distanceTo(p)<r*1.8)explodeCar(c);
  for(const o of gs.enemies)if(!o.ko&&!o.thrown&&!o.held&&capDist(o,p)<r*1.6){if(o.type==='rival'){o.hp-=Math.round(180*k);o.flash=.2;if(o.hp<=0)bossDie(o);else if(o.st==='dazed')ragdollEnemy(o,o.pos.clone().sub(p).normalize(),o.pos.clone(),true);else rivalKnock(o,o.pos.clone().sub(p).normalize(),o.pos.clone(),1.4,true)}else{ragdollEnemy(o,o.pos.clone().sub(p).normalize().addScaledVector(up,.3),o.pos.clone(),true);if(o.rg)o.rg.shock=1}}
  const c=p.clone().addScaledVector(up,1.5);impactFrame(c,1);gs.hitstop=.2;gs.shake=1.4;fxRing(p.clone().addScaledVector(up,.4),up,r*3.4,0xffb36b,.8,.7);fxRing(p.clone().addScaledVector(up,.6),up,r*2,0xff7a2e,.6,.6);fxRing(c,up,r*4.5,0xffd166,1,.3);

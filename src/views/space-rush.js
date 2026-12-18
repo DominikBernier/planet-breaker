@@ -1,4 +1,5 @@
 import {R,SZ} from '../core/constants.js';
+import {flightPhase} from '../hero/flight-phase.js';
 import {scene} from '../core/renderer.js';
 import {P,gs} from '../core/state.js';
 import {V3,clamp,damp} from '../core/util.js';
@@ -28,12 +29,12 @@ const trailM=new THREE.Mesh(TG,new THREE.ShaderMaterial({uniforms:TU,transparent
  gl_FragColor=vec4(mix(mix(vec3(.3,.62,1.),vec3(.66,.5,1.),hot),vec3(1.),smoothstep(.45,.85,e)*(1.-vK.x)),a);}`}));
 trailM.frustumCulled=false;trailM.visible=false;scene.add(trailM);
 let op=0,live=false,acc=0;const _h=new V3(),_t=new V3();
-function updSpaceRush(dt){const on=gs.state==='play'&&!P.intro&&P.pos.length()>R+60,sp=P.vel.length(),want=on?(1-airAt(P.pos))*clamp((P.spdK-.12)/.5,0,1):0;op=damp(op,want,want>op?4:3,dt);
+function updSpaceRush(dt){const on=gs.state==='play'&&!P.intro&&P.pos.length()>R+60,sp=P.vel.length(),want=on?(1-airAt(P.pos))*clamp((flightPhase.intensity-.12)/.5,0,1):0;op=damp(op,want,want>op?4:3,dt);
  dustM.visible=trailM.visible=op>.01;if(!dustM.visible){live=false;return}
  U.c.value.copy(P.pos);if(sp>1)U.dir.value.copy(P.vel).divideScalar(sp);U.len.value=clamp(sp*.07,.4,20);U.op.value=op;
  _h.copy(P.pos).addScaledVector(_t.copy(P.pos).normalize(),SZ);if(!live){live=true;acc=0;for(const p of pts)p.copy(_h)}
  acc+=dt;if(acc>.02){acc%=.02;pts.unshift(pts.pop().copy(_h))}else pts[0].copy(_h);
  for(let i=0;i<TN;i++){const p=pts[i];_t.copy(pts[Math.max(0,i-1)]).sub(pts[Math.min(TN-1,i+1)]);if(_t.lengthSq()<1e-6)_t.copy(U.dir.value);_t.normalize();for(let k=0;k<2;k++){p.toArray(tp,(i*2+k)*3);_t.toArray(tn,(i*2+k)*3)}}
  TG.attributes.position.needsUpdate=true;TG.attributes.tan.needsUpdate=true;
- TU.op.value=op*.85;TU.wid.value=(.14+.07*P.stage)*SZ;TU.hot.value=damp(TU.hot.value,P.stage>=4?1:0,3,dt)}
+ TU.op.value=op*.85;TU.wid.value=(.14+.07*flightPhase.current)*SZ;TU.hot.value=damp(TU.hot.value,flightPhase.current>=4?1:0,3,dt)}
 export {updSpaceRush};

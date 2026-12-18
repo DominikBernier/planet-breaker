@@ -82,4 +82,25 @@ function trench(a,b,w,depth){const mid=a.clone().add(b).multiplyScalar(.5),n=mid
   if(v!==o){FUR[i]=v;HMAP[i]+=v-o;if(WAT[i]>0)wDirty(i);wWake(i)}});
  groundEditEnd(edit,n,rad,p=>{const d=at(p.x*R,p.y*R,p.z*R).d;return d<w?{s:.5,c:DUG}:d<w+bank?{s:.5*(1-(d-w)/bank),c:BANK}:null})}
 const DUG=[.27,.17,.2],BANK=[.5,.36,.3];
-export {WAT,crater,drop,initWater,splash,trench,updDrops,updWater,wake,walist,waterDepth,waterR};
+// the ground split open around an impact: jagged cracks running out from the crater edge (r0) to about r1, forking as
+// they go, dug into the height map and coloured (glowing red at the bottom, charred walls, scorched land around).
+// Like craters, they stay for good. o: {count, width (half-width at the start, m), depth (m)}
+function cracks(p,r0,r1,o){const n=p.clone().normalize(),C=n.clone().multiplyScalar(R),segs=[];
+ const walk=(a,dir,len,w,dep,gen)=>{let q=a.clone(),d=dir.clone(),s=0;const step=6;
+  while(s<len){const k=s/len,u=q.clone().normalize();d.applyAxisAngle(u,rnd(-.42,.42));d.addScaledVector(u,-d.dot(u)).normalize();
+   const b=q.clone().addScaledVector(d,step*rnd(.8,1.2)).setLength(R),f=1-k*.75;segs.push({a:q,b,w:Math.max(1.5,w*f),dep:dep*(.4+.6*f)});q=b;s+=step;
+   if(gen<2&&k<.75&&Math.random()<.22){const sd=Math.random()<.5?1:-1,bd=d.clone().applyAxisAngle(u,sd*rnd(.45,.9));walk(q,bd,(len-s)*rnd(.35,.65),w*f*.7,dep*f*.7,gen+1)}}};
+ const t0=new V3(1,0,0);if(Math.abs(t0.dot(n))>.9)t0.set(0,0,1);t0.addScaledVector(n,-t0.dot(n)).normalize();const a0=rnd(0,6.28);
+ for(let i=0;i<o.count;i++){const d=t0.clone().applyAxisAngle(n,a0+i/o.count*6.2832+rnd(-.25,.25));walk(C.clone().addScaledVector(d,r0).setLength(R),d,(r1-r0)*rnd(.7,1.05),o.width*rnd(.8,1.2),o.depth*rnd(.8,1.2),0)}
+ // how deep a point is inside a crack (0..1) and how close it is to one (lip)
+ const at=(x,y,z)=>{let in_=0,dep=0,lip=0;for(const g of segs){const ax=g.a.x,ay=g.a.y,az=g.a.z,bx=g.b.x-ax,by=g.b.y-ay,bz=g.b.z-az,L2=bx*bx+by*by+bz*bz||1,
+   t=clamp(((x-ax)*bx+(y-ay)*by+(z-az)*bz)/L2,0,1),dx=x-ax-bx*t,dy=y-ay-by*t,dz=z-az-bz*t,dd=Math.sqrt(dx*dx+dy*dy+dz*dz);
+   if(dd<g.w){const k=1-dd/g.w;if(k*g.dep>in_*dep||!dep){in_=k;dep=g.dep}}else if(dd<g.w+2.2)lip=Math.max(lip,1-(dd-g.w)/2.2)}return{in_,dep,lip}};
+ const rad=r1+8,edit=groundEditBegin(n,rad);
+ stamp(n,rad/R,i=>{const{in_,dep,lip}=at(GDX[i]*R,GDY[i]*R,GDZ[i]*R);let v=0;if(in_>0)v=-dep*Math.pow(in_,.45);else if(lip>0)v=.45*Math.sin(lip*Math.PI);
+  if(v){HMAP[i]+=v;HMASK[i]=4;if(WAT[i]>0)wDirty(i);wWake(i)}});
+ groundEditEnd(edit,n,rad,u=>{const{in_,lip}=at(u.x*R,u.y*R,u.z*R);if(in_>.55)return{s:.95,c:CRACK_HOT};if(in_>0)return{s:.92,c:CRACK_WALL};
+  const dc=u.angleTo(n)*R,sc=dc<r1?.45*(1-dc/r1)+.15:0;return lip>0?{s:Math.max(sc,.6*lip),c:SCORCH}:sc>0?{s:sc,c:SCORCH}:null})}
+const CRACK_HOT=[.78,.2,.06],CRACK_WALL=[.1,.04,.05],SCORCH=[.2,.11,.1];
+
+export {WAT,cracks,crater,drop,initWater,splash,trench,updDrops,updWater,wake,walist,waterDepth,waterR};
