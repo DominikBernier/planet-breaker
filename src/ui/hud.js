@@ -20,16 +20,20 @@ function updateObj(){$('lv').textContent='Planet 1 · '+(cities.length?cityName(
 function renderItems(){$('items').innerHTML=ITEMS.filter(i=>items[i.k]).map(i=>`<span class="chip" style="--c:#${i.col.toString(16).padStart(6,'0')}"><b></b>${i.name}<em>×${items[i.k]}</em></span>`).join('')}
 function toast(t,d){const el=$('toast');el.innerHTML='';const s=document.createElement('strong');s.textContent=t;el.append(s,d);el.classList.add('on');gs.toastT=2.4}
 const OVP0=document.getElementById('ovP').textContent;
-function overlay(t,p,b,alt){$('ovB4').hidden=t!=='Paused'&&t!=='Run over'&&t!=='City razed';document.body.classList.remove('playing');gs.lmb=false;joy.x=joy.y=0;$('ovT').textContent=t;$('ovP').textContent=p;$('ovB').textContent=b;$('ovB2').hidden=!alt;$('ovB3').hidden=t!=='Planet breaker'&&t!=='Run over'&&t!=='City razed';$('keys').hidden=$('note').hidden=t!=='Planet breaker';$('ov').style.display='flex'}
+function overlay(t,p,b,alt){$('ovB4').hidden=t!=='Paused'&&t!=='Run over'&&t!=='City razed';document.body.classList.remove('playing');gs.lmb=false;joy.x=joy.y=0;$('ovT').textContent=t;$('ovP').textContent=p;$('ovB').textContent=b;$('ovB2').hidden=!alt;$('ovB3').hidden=t!=='Planet breaker'&&t!=='Run over'&&t!=='City razed';$('ovB5').hidden=t!=='Planet breaker';$('keys').hidden=$('note').hidden=t!=='Planet breaker';$('ov').style.display='flex'}
 function lock(){if(gs.noLock)return;try{const r=renderer.domElement.requestPointerLock();if(r&&r.catch)r.catch(()=>{gs.noLock=true})}catch(e){gs.noLock=true}}
 function resetRun(){for(const k in items)items[k]=0;syncItemMods(items);setBuild(gs.build);P.charges=dashMax();P.chargeT=0;P.max=150;P.hp=150;renderItems();buildWorld()}
 function toMenu(){$('death').classList.remove('on');if(document.exitPointerLock)document.exitPointerLock();resetRun();gs.rags=[];P.rag=0;P.intro=null;P.knockT=0;P.dashT=0;P.vel.set(0,0,0);gs.capeReady=false;gs.menuK=1;gs.state='start';
  overlay('Planet breaker',OVP0,'Play',false);$('ov').classList.add('menu')}
 function play(){ac();$('death').classList.remove('on');if(gs.state==='start'){const v=menuView();P.pos.copy(v.hp);P.fly=true;P.vel.set(0,0,0);P.fwd.copy(v.hf);P.intro={t:0,hx:0};gs.pitch=-.4}gs.state='play';$('ov').classList.remove('menu');$('ov').style.display='none';document.body.classList.add('playing');lock()}
-$('ovB').onclick=()=>{if(gs.state==='dead')resetRun();play()};
+// from the main menu a run starts with the normal build; Max flight starts fully upgraded (the endgame build, which
+// reaches phase 4) and keeps it through deaths and new runs until the next run started from the menu
+const fromMenuWith=k=>{if(gs.state==='start'&&gs.build!==k){setBuild(k);P.charges=dashMax()}};
+$('ovB').onclick=()=>{fromMenuWith('start');if(gs.state==='dead')resetRun();play()};
+$('ovB5').onclick=()=>{fromMenuWith('endgame');play()};
 $('ovB2').onclick=()=>{resetRun();play()};
 $('ovB4').onclick=()=>toMenu();
-$('ovB3').onclick=()=>{const fromMenu=gs.state==='start';if(!fromMenu)resetRun();play();if(fromMenu)P.introBoss=true;else setTimeout(()=>{if(!gs.boss&&!gs.bossDone)spawnBoss()},50)};
+$('ovB3').onclick=()=>{fromMenuWith('start');const fromMenu=gs.state==='start';if(!fromMenu)resetRun();play();if(fromMenu)P.introBoss=true;else setTimeout(()=>{if(!gs.boss&&!gs.bossDone)spawnBoss()},50)};
 // dash charges: one pip each, the next one filling up
 function dashPips(){const w=$('stw'),n=dashMax();while(w.children.length<n)w.appendChild(document.createElement('i'));while(w.children.length>n)w.lastChild.remove();
  for(let i=0;i<n;i++)w.children[i].style.setProperty('--f',i<P.charges?1:i===P.charges?(P.chargeT*.999).toFixed(3):0);w.classList.toggle('low',P.charges<1);
